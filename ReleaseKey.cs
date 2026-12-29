@@ -1,0 +1,1 @@
+namespace ScreenShare; internal static class ReleaseKey { internal const string Public = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEkroE6VGuJA2tfjzyK/7Xg5X3tL/5y2GI1vYboz+yQhhgaofz0cyAQBgiOcdPkGr41s/hOK4AJDB0qfVpf4wytA=="; }
