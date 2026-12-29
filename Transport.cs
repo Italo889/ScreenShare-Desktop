@@ -24,6 +24,7 @@ static class Transport
     static readonly Notify notify=s=>Events.Writer.TryWrite(s);
     public static void Load()
     {
+        CaptureBundle.Prepare();
         var app=Assembly.GetExecutingAssembly();
         using var source=app.GetManifestResourceStream("Transport.dll")!;
         var hash=SHA256.HashData(source);source.Position=0;
@@ -39,7 +40,9 @@ static class Transport
         nint dll=NativeLibrary.Load(path);
         Picture=NativeLibrary.GetExport(dll,"OnPicture");
         Sound=NativeLibrary.GetExport(dll,"OnSound");
-        NativeLibrary.SetDllImportResolver(app,(name,_,_)=>name==Lib?dll:0);
+        NativeLibrary.SetDllImportResolver(app,(name,_,_)=>name switch {
+            Lib=>dll,"obs.dll"=>CaptureBundle.Obs,_=>0
+        });
     }
     public static Task<int> Start(Profile p,bool local)=>
         Task.Factory.StartNew(()=>Run(Engine.Bin,new Config {Width=(int)p.Width,Height=(int)p.Height,

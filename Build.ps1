@@ -19,6 +19,7 @@ try {
             [IO.Compression.ZipFile]::ExtractToDirectory($zip,$env:WEBRTC_ROOT)
         }
     }
+    if($env:OBS_ZIP){ & ./Bundle.ps1 -ObsZip $env:OBS_ZIP } else { & ./Bundle.ps1 }
     & .\native\build.cmd
     if($LASTEXITCODE){throw 'Erro ao compilar a biblioteca nativa.'}
     dotnet restore ScreenShare.csproj --configfile NuGet.Config

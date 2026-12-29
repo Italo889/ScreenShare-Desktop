@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -19,7 +18,7 @@ sealed class Notice(string message) : Exception(message);
 
 sealed class Engine : IDisposable
 {
-    static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"obs-studio");
+    static string Root => CaptureBundle.Root;
     public static string Bin => Path.Combine(Root,"bin","64bit");
     bool initialized,attached;
     nint scene, source;
@@ -38,12 +37,7 @@ sealed class Engine : IDisposable
     }
     public void Prepare(Profile p, string? window, bool withAudio)
     {
-        var library=Path.Combine(Bin,"obs.dll");
-        if (!File.Exists(library) || FileVersionInfo.GetVersionInfo(library).FileMajorPart is not (31 or 32))
-            throw new Notice("Este transmissor requer o OBS Studio 31.0.1 ou 32.1.2 x64 instalado na pasta padrão.");
-        if (!SetDllDirectory(Bin)) throw new Notice("Bibliotecas do OBS indisponíveis.");
         Directory.SetCurrentDirectory(Bin);
-        Environment.SetEnvironmentVariable("PATH", Bin+";"+Path.Combine(Root,"obs-plugins","64bit")+";"+Environment.GetEnvironmentVariable("PATH"));
         obs_add_data_path(Path.Combine(Root,"data","libobs").Replace('\\','/'));
         if (!obs_startup("en-US",0,0)) throw new Notice("Falha ao iniciar o motor do OBS.");
         initialized=true;

@@ -167,7 +167,7 @@ public partial class MainWindow : Window
             }
             await p.WaitForExitAsync();
             if(stopping) ShowStatus(new("Encerrado","A captura parou. Você pode selecionar outra janela."));
-            else if(!final || p.ExitCode!=0 && ok) ShowStatus(new("O motor de vídeo foi encerrado.","Verifique o OBS e o driver NVIDIA.",Error:true));
+            else if(!final || p.ExitCode!=0 && ok) ShowStatus(new("O motor de vídeo foi encerrado.","Verifique o driver NVIDIA e a pasta do aplicativo.",Error:true));
             return ok && p.ExitCode==0;
         } catch(Exception ex) {
             ShowStatus(new("Não foi possível executar o transmissor.","Confira os arquivos da pasta do aplicativo. "+ex.GetType().Name,Error:true));

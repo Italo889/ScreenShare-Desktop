@@ -47,7 +47,7 @@ static class Program
                 TimeoutException or OperationCanceledException=>"Tempo limite excedido. Verifique a conexão.",
                 IOException or UnauthorizedAccessException=>"Verifique a pasta do aplicativo e as permissões de gravação.",
                 HttpRequestException or WebSocketException=>"Falha de conexão com a sala.",
-                _=>"Falha no transmissor ("+e.GetType().Name+"). Verifique a instalação do OBS."
+                _=>"Falha no transmissor ("+e.GetType().Name+"). Verifique a pasta do aplicativo."
             };
             Report(new(msg,Error:true,Retry:Recoverable(e)));
             return 1;
@@ -76,7 +76,7 @@ static class Program
                 await Task.Delay(100,ct);
                 if(req.Target!=null&&!req.Target.Current())throw new Notice("A janela fechou ou mudou de título. Captura encerrada.");
                 room?.Check();
-                if(transport.IsCompleted)throw new Notice("Falha no NVENC ou FFmpeg. Use OBS 31.0.1 ou 32.1.2 e uma GPU NVIDIA compatível.");
+                if(transport.IsCompleted)throw new Notice("Falha no encoder. Verifique se a GPU NVIDIA oferece NVENC H.264 e confira o driver.");
                 while(Transport.Events.Reader.TryRead(out var msg)){
                     if(msg.StartsWith("OFFER ")&&room!=null){
                         using var limit=CancellationTokenSource.CreateLinkedTokenSource(ct);

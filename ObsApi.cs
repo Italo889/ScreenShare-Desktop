@@ -4,7 +4,7 @@ namespace ScreenShare;
 
 internal static class ObsApi
 {
-    // libobs 31, ABI Windows x64. The GPU conversion flag is a C bool, not BOOL.
+    // libobs 32.1.2, ABI Windows x64. The GPU conversion flag is a C bool, not BOOL.
     [StructLayout(LayoutKind.Sequential)]
     internal struct Video
     {
@@ -19,8 +19,6 @@ internal static class ObsApi
     [StructLayout(LayoutKind.Sequential)]
     internal struct Vec2 { public float X,Y; }
 
-    [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError=true)]
-    internal static extern bool SetDllDirectory(string path);
     [DllImport("obs.dll")]
     internal static extern void obs_add_data_path([MarshalAs(UnmanagedType.LPUTF8Str)] string a0);
     [DllImport("obs.dll")] [return: MarshalAs(UnmanagedType.I1)]
