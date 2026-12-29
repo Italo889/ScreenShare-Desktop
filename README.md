@@ -11,6 +11,7 @@ Aplicativo experimental para transmitir e assistir no Windows x64. Escolha uma j
 - Use Windows 10 ou 11 x64 com Direct3D 11. Em uma camada, o app tenta NVENC, AMD AMF ou Intel Quick Sync (QSV) na GPU usada pelo OBS. AMF em Radeon dedicada ou integrada e QSV em Intel ainda aguardam testes nos respectivos equipamentos. Em PCs modestos, comece com 720p30 e uma camada. Para áudio por aplicativo, prefira Windows 11.
 - Baixe somente **ScreenShare.exe** e salve em uma pasta própria com permissão de gravação. O EXE inclui o .NET, os componentes de captura do OBS 32.1.2, o FFmpeg e as bibliotecas necessárias do Visual C++. Não é preciso instalar ou abrir o OBS.
 - Ao abrir o programa, o .NET extrai arquivos temporários. Ao iniciar um teste, uma transmissão ou a reprodução, o aplicativo prepara as bibliotecas em `.local` ao lado do EXE. O modo por textura mantém nessa pasta uma cópia verificada do EXE por versão e os auxiliares de detecção do OBS. Essa pasta também guarda um identificador do dispositivo. Não a compartilhe.
+- Na primeira abertura, o app tenta criar um atalho **ScreenShare P2P** no menu Iniciar do seu usuário. Mantenha o EXE na pasta escolhida. O atalho continua válido ao atualizar pelo app e pode ser excluído sem apagar o EXE. O programa não inicia junto com o Windows.
 - A beta não tem assinatura Authenticode do Windows. Verifique a procedência do download. O mecanismo de atualização usa assinatura separada.
 
 ## Como o app escolhe a qualidade
@@ -37,7 +38,7 @@ Selecione **Assistir**, cole o link do ScreenShare ou só o código após o `#` 
 1. Abra o jogo em modo janela ou sem bordas. Evite minimizar a janela capturada.
 2. Clique em **Atualizar lista** e escolha a janela exata. A opção de áudio inclui o aplicativo e seus subprocessos. O microfone fica fora da captura.
 3. Comece com **Testar neste PC**. O teste de dez segundos usa a janela escolhida e não cria uma sala. Se o PC estiver sobrecarregado, reduza o perfil.
-4. Clique em **Iniciar transmissão**. Quando aparecer **Ao vivo**, use **Copiar link para assistir**. Qualquer pessoa com o link poderá assistir. A transmissão usa a cota do serviço. Não há fallback P2P nesta beta.
+4. Clique em **Iniciar transmissão**. Use **Copiar link** antes ou durante a transmissão, inclusive ao reconectar. Qualquer pessoa com o link poderá assistir. A transmissão usa a cota do serviço. Não há fallback P2P nesta beta.
 5. **Parar** encerra a captura. A captura continua se o título mudar após a conexão à mesma janela. Fechar ou minimizar a janela encerra a captura. Se duas janelas tiverem o mesmo título, diferencie-as antes de começar. Em falhas transitórias de rede, o aplicativo tenta reabrir a mesma sala até três vezes, após 1, 2 e 4 segundos. O espectador pode precisar reabrir o link.
 
 | Perfil | Teto do vídeo |

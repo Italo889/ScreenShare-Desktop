@@ -78,6 +78,10 @@ public partial class MainWindow
         if(Volume.Value>0){previousVolume=Volume.Value;Volume.Value=0;}
         else Volume.Value=previousVolume;
     }
+    void VolumeWheel(object sender,MouseWheelEventArgs e){
+        Volume.Value=Math.Clamp(Volume.Value+e.Delta*Volume.SmallChange/Mouse.MouseWheelDeltaForOneLine,0,100);
+        e.Handled=true;
+    }
     void VolumeChanged(object sender,RoutedPropertyChangedEventArgs<double> e){
         if(SoundToggle==null)return;
         SoundToggle.Tag=e.NewValue==0?"\uE74F":"\uE995";
@@ -263,6 +267,8 @@ public partial class MainWindow
         var session=WatchNow();
         int hw=0,cpu=0,draws=0,reads=0,frames=0,audio=0,width=0,height=0,shown=0;
         bool changed=false;
+        bool volumeTest=args.Contains("--volume-test");
+        bool adjusted=false;
         bool measure=args.Contains("--measure");
         using var process=Process.GetCurrentProcess();
         var timer=new Stopwatch();
@@ -274,6 +280,14 @@ public partial class MainWindow
             if(watching is not { } room||room.Player==0)continue;
             Transport.ViewStats(room.Player,out frames,out audio);
             Transport.ViewDecoder(room.Player,out hw,out cpu,out draws,out reads);
+            if(volumeTest&&!adjusted&&audio>=30){
+                var start=Stopwatch.GetTimestamp();
+                for(int j=1;j<=100;j++)Volume.Value=j;
+                for(int j=99;j>=0;j--)Volume.Value=j;
+                var elapsedMs=Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                adjusted=room.Volume==0;
+                metrics=FormattableString.Invariant($" volumeUpdates={(adjusted?200:0)} uiMs={elapsedMs:F2}");
+            }
             if(hw>=25&&args.Contains("--fallback"))Transport.ViewUseCpu(room.Player);
             if(painted>=10&&!changed){
                 if(!directDisplay)Snapshot(Path.Combine(dir,"playback.png"));

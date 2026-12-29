@@ -14,6 +14,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../StartupProfile.cs" Link="StartupProfile.cs"/>
+    <Compile Include="../StartMenuShortcut.cs" Link="StartMenuShortcut.cs"/>
     <Compile Include="../Windows.cs" Link="Windows.cs"/>
     <Compile Include="../RoomCode.cs" Link="RoomCode.cs"/>
     <Compile Include="../RoomLink.cs" Link="RoomLink.cs"/>

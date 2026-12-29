@@ -17,15 +17,19 @@ public partial class MainWindow : Window
     bool stopping, closing, updating;
     CancellationTokenSource? retry;
     string? link;
+    string? sessionRoomId;
     readonly Stopwatch elapsed=new();
     readonly System.Windows.Threading.DispatcherTimer ticker=new(){Interval=TimeSpan.FromSeconds(1)};
     bool testing;
     void ArrangeStudio()
     {
-        bool narrow=ActualWidth<938;
+        bool narrow=ActualWidth<972;
+        Volume.Width=ActualWidth<550?68:116;
+        WatchQuality.Width=ActualWidth<550?145:161;
+        WatchInfo.Visibility=ActualWidth<620?Visibility.Hidden:Visibility.Visible;
         Grid.SetRow(Nav,narrow?1:0);
         Nav.Margin=narrow?new Thickness(0,12,0,0):new Thickness();
-        bool compact=ActualWidth<972;
+        bool compact=narrow;
         PanelColumn.Width=new GridLength(compact?0:ActualWidth>=1200?452:420);
         Grid.SetRow(Panel,compact?1:0);
         Grid.SetColumn(Panel,compact?0:1);
@@ -33,6 +37,12 @@ public partial class MainWindow : Window
         Studio.MaxWidth=compact?664:1260;
         Stage.MinHeight=compact?234:Math.Clamp(Math.Min((ActualWidth-500)*.50,ActualHeight-406),275,444);
         VersionBadge.Visibility=ActualWidth<600?Visibility.Collapsed:Visibility.Visible;
+    }
+    void ArrangeInvite(object sender,SizeChangedEventArgs e)
+    {
+        bool stacked=e.NewSize.Width<460;
+        DockPanel.SetDock(InviteActions,stacked?Dock.Bottom:Dock.Right);
+        InviteActions.Margin=stacked?new Thickness(0,10,0,0):new Thickness();
     }
     void Figures(double? fps=null,double? mbps=null,int? measuredHeight=null)
     {
@@ -109,16 +119,15 @@ public partial class MainWindow : Window
         CastTab.IsEnabled=viewStop==null&&!updating;
         Placeholder.Visibility=hasTarget?Visibility.Collapsed:Visibility.Visible;
         Options.IsEnabled=retry==null&&!updating;
-        CopySaved.IsEnabled=Rotate.IsEnabled=retry==null&&!updating;
+        CopySaved.IsEnabled=!updating;
+        Rotate.IsEnabled=retry==null&&!updating;
         Update.IsEnabled=retry==null&&viewStop==null&&!updating;
         Test.IsEnabled=retry==null && hasTarget&&!updating;
         Start.IsEnabled=!stopping&&!updating && (hasTarget || retry!=null);
         Options.Opacity=Options.IsEnabled?1:.72;
         Start.Background=retry==null?(Brush)FindResource("Primary"):Ink("#B62643");
         Start.Tag=retry==null?"\uE768":"\uE71A";
-        Test.Visibility=link==null?Visibility.Visible:Visibility.Collapsed;
-        Start.Content=stopping?"Encerrando…":retry==null?"Iniciar transmissão":"Parar";
-        Copy.Visibility=link==null?Visibility.Collapsed:Visibility.Visible;
+        Start.Content=stopping?"Encerrando…":retry==null?"Iniciar transmissão":testing?"Parar teste":"Parar transmissão";
     }
     void SettingsChanged(object sender,SelectionChangedEventArgs e)
     {
@@ -195,15 +204,13 @@ public partial class MainWindow : Window
             "Novo link",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         if(ChooseRoom(true)!=null)ShowStatus(new("Novo link reservado","Clique em Copiar link para compartilhar a próxima transmissão.",Done:true));
     }
-    async void CopySavedClick(object sender,RoutedEventArgs e)
+    void CopySavedClick(object sender,RoutedEventArgs e)
     {
-        if(updating||retry!=null)return;
-        var id=ChooseRoom(false);
-        if(id==null)return;
-        try{Clipboard.SetText(Room.LinkFor(id));CopySaved.Content="Copiado";}
-        catch(ExternalException){CopySaved.Content="Tentar de novo";}
-        await Task.Delay(1700);
-        CopySaved.Content="Copiar link";
+        if(updating)return;
+        // Status messages can omit the link while connecting or reconnecting.
+        // Keep the original room even if the saved invitation expires mid-stream.
+        var id=sessionRoomId??ChooseRoom(false);
+        if(id!=null)CopyLink(Room.LinkFor(id));
     }
     async void Begin(bool test)
     {
@@ -234,7 +241,7 @@ public partial class MainWindow : Window
         using var cancel=new CancellationTokenSource();
         retry=cancel;
         testing=req.Test;
-        CopySaved.Visibility=Rotate.Visibility=Visibility.Collapsed;
+        sessionRoomId=req.Test?null:req.RoomId;
         Monitor.BringIntoView();
         TimerLabel.Text="00:00:00";
         try{
@@ -250,7 +257,7 @@ public partial class MainWindow : Window
         finally{
             ticker.Stop();elapsed.Reset();
             Badge.Text="Fora do ar";
-            CopySaved.Visibility=Rotate.Visibility=Visibility.Visible;
+            sessionRoomId=null;
             retry=null;link=null;stopping=false;Sync();Figures();
             if(closing)_=Dispatcher.BeginInvoke(Close);
         }
@@ -265,13 +272,11 @@ public partial class MainWindow : Window
             if(active&&!elapsed.IsRunning){elapsed.Start();ticker.Start();}
             Figures(status.Fps,status.Mbps,status.VideoHeight);
         }
-        Test.Visibility=link==null?Visibility.Visible:Visibility.Collapsed;
         Dot.Fill=Ink(status.Error?"#FB7185":link!=null||status.Done?"#5EE29B":"#A78BFA");
         State.Text=status.Text;
         Details.Text=status.Fps.HasValue && SourceList.SelectedItem is Target target
             ? target.Exe+"   ·   "+(Audio.IsChecked==true?"Com áudio do aplicativo":"Sem áudio")
             :status.Detail;
-        Copy.Visibility=link==null?Visibility.Collapsed:Visibility.Visible;
         if(!Title.StartsWith("ScreenShare teste ")) Title=link!=null ? "● Ao vivo  ·  ScreenShare P2P" : "ScreenShare P2P  ·  Transmissor";
     }
     async Task<bool> Attempt(Request req)
@@ -289,7 +294,6 @@ public partial class MainWindow : Window
             if(stopping)return false;
             if(!p.Start()) throw new IOException();
             child=p;
-            Copy.Content="Copiar link";
             p.ErrorDataReceived+=(_,_)=>{};
             p.BeginErrorReadLine();
             await p.StandardInput.WriteLineAsync(JsonSerializer.Serialize(req));
@@ -314,13 +318,12 @@ public partial class MainWindow : Window
             child=null;
         }
     }
-    async void CopyClick(object sender,RoutedEventArgs e)
+    async void CopyLink(string text)
     {
-        if(link==null) return;
-        try {Clipboard.SetText(link);Copy.Content="Link copiado";}
-        catch(ExternalException){ Copy.Content="Copiar novamente"; }
-        await Task.Delay(2000);
-        Copy.Content="Copiar link";
+        try {Clipboard.SetText(text);CopySaved.Content="Copiado";}
+        catch(ExternalException){CopySaved.Content="Tentar de novo";}
+        await Task.Delay(1700);
+        CopySaved.Content="Copiar link";
     }
 
     internal void Snapshot(string path)

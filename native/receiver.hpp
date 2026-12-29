@@ -21,6 +21,7 @@ struct Receiver final:PeerConnectionObserver,VideoSinkInterface<VideoFrame>,Audi
     IceFn ice=nullptr;
     std::atomic<int> status{0},frames{0},audioChunks{0};
     std::atomic<double> volume{0.8};
+    std::atomic<bool> volumePending{false};
     std::mutex image;
     scoped_refptr<VideoFrameBuffer> latest,display;
     scoped_refptr<I420Buffer> scaledFrame;
@@ -195,7 +196,15 @@ API void ViewCandidate(watch::Receiver* r,const char* mid,int line,const char* s
 }
 API void ViewVolume(watch::Receiver* r,double level){
     r->volume=std::clamp(level,0.,1.);
-    r->signal->BlockingCall([r]{if(r->audio)r->audio->GetSource()->SetVolume(r->volume.load());});
+    // Slider events need not wait for signaling. Coalesce pending updates,
+    // clearing the flag before reading so the final value cannot be lost.
+    // Receiver teardown drains the signaling thread before releasing the track.
+    if(!r->volumePending.exchange(true)){
+        r->signal->PostTask([r]{
+            r->volumePending=false;
+            if(r->audio)r->audio->GetSource()->SetVolume(r->volume.load());
+        });
+    }
 }
 API void ViewUseCpu(watch::Receiver* r){r->decode->disable=true;}
 API int ViewDecoder(watch::Receiver* r,int* hw,int* cpu,int* draws,int* reads){

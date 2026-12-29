@@ -2,6 +2,17 @@
 
 Datas de publicação no horário de Brasília.
 
+## [0.1.0 beta 5](https://github.com/Italo889/ScreenShare-Desktop/releases/tag/v0.1.0-beta.5) · 29/12/2026
+
+### Novidades
+
+- Na primeira abertura, o app cria um atalho **ScreenShare P2P** no menu Iniciar do usuário quando a pasta permite. O atalho aponta para o EXE que você abriu. Mantenha o arquivo em uma pasta fixa. O app continua portátil e não inicia com o Windows.
+- **Copiar link** permanece no mesmo lugar durante a transmissão e a reconexão. O botão copia a sala em uso mesmo se o prazo para reutilizar o endereço vencer durante a partida.
+- O volume aceita clique direto na barra e ajustes de 5 pontos por passo da roda do mouse. Os controles do player se adaptam a janelas menores.
+- As abas **Transmitir** e **Assistir** ganharam mais espaço. O botão de parar identifica se há um teste ou uma transmissão em andamento.
+
+Para assistir, cole o link completo ou a parte após o `#`. Convites de seis dígitos ainda não estão disponíveis.
+
 ## [0.1.0 beta 4](https://github.com/Italo889/ScreenShare-Desktop/releases/tag/v0.1.0-beta.4) · 29/12/2026
 
 ### Novidades

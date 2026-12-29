@@ -11,7 +11,8 @@ const phases=[]
  args:['--disable-background-networking','--disable-features=WebRtcHideLocalIpsWithMdns','--autoplay-policy=no-user-gesture-required']})
  const page=await browser.newPage()
  await page.setContent('<canvas width="1280" height="720"></canvas>')
- const offer=await page.evaluate(async ({mode,hd})=>{
+ const volumeTest=process.argv.includes('--volume-test')
+ const offer=await page.evaluate(async ({mode,hd,volumeTest})=>{
   const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
   if(hd){canvas.width=1920;canvas.height=1080;ctx.scale(1.5,1.5)}
   let n=0
@@ -28,7 +29,7 @@ const phases=[]
   stream.getVideoTracks()[0].contentHint='detail'
   const audio=new AudioContext(),out=audio.createMediaStreamDestination()
   const wave=audio.createOscillator(),gain=audio.createGain()
-  gain.gain.value=0.02;wave.connect(gain).connect(out);wave.start()
+  gain.gain.value=volumeTest?0:0.02;wave.connect(gain).connect(out);wave.start()
   window.audio=audio
   const pc=window.pc=new RTCPeerConnection({iceServers:[],bundlePolicy:'max-bundle'})
   pc.addTransceiver(out.stream.getAudioTracks()[0],{direction:'sendonly',streams:[stream]})
@@ -41,7 +42,7 @@ const phases=[]
   await pc.setLocalDescription(await pc.createOffer())
   if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')resolve()};setTimeout(resolve,1500)})
   return pc.localDescription.toJSON()
- },{mode,hd:process.argv.includes('--hd')})
+ },{mode,hd:process.argv.includes('--hd'),volumeTest})
  const tracks=[{trackName:'audio-test',kind:'audio'},{trackName:'video-test',kind:'video'}]
  const publication={sessionId:'synthetic',simulcast:true,source:{width:1280,height:720,frameRate:30},tracks}
  async function answer(a){
@@ -86,7 +87,7 @@ const phases=[]
  })
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
  const before=Date.now()
- const child=spawn(path.join(root,'ScreenShare.exe'),['--watch-test',String(server.address().port),...(light?['--eco']:[]),...process.argv.slice(3).filter(x=>['--software','--code','--cpu','--fallback','--measure'].includes(x))],{cwd:root,windowsHide:true,stdio:['ignore','ignore','pipe']})
+ const child=spawn(path.join(root,'ScreenShare.exe'),['--watch-test',String(server.address().port),...(light?['--eco']:[]),...process.argv.slice(3).filter(x=>['--software','--code','--cpu','--fallback','--measure','--volume-test'].includes(x))],{cwd:root,windowsHide:true,stdio:['ignore','ignore','pipe']})
  child.stderr.on('data',d=>console.log(d.toString().slice(0,150)))
  const rc=await new Promise(resolve=>child.once('exit',resolve))
  const file=path.join(root,'watch.log')
@@ -99,7 +100,7 @@ const phases=[]
  const gpu=n('hw')>0&&n('gpuDraws')>0&&n('reads')===0
  const decoder=mode!=='H264'||(cpu?n('hw')===0&&n('cpu')>0:
    fallback?gpu&&n('cpu')>10:process.argv.includes('--gpu')?gpu&&n('cpu')===0:n('cpu')>0||gpu)
- const ok=(!process.argv.includes('--measure')||n('seconds')>=8)&&decoder&&(!process.argv.includes('--switch')||result.includes('size=640x360'))&&rc===0&&/shown=([1-9]\d+)/.test(result)&&/audio=[1-9]\d+/.test(result)&&phases.includes('leave')&&
+ const ok=(!volumeTest||n('volumeUpdates')===200)&&(!process.argv.includes('--measure')||n('seconds')>=8)&&decoder&&(!process.argv.includes('--switch')||result.includes('size=640x360'))&&rc===0&&/shown=([1-9]\d+)/.test(result)&&/audio=[1-9]\d+/.test(result)&&phases.includes('leave')&&
    (p2p?phases.includes('answer'):phases.includes('tracks-update')&&phases.includes('tracks-close'))
  await browser.close();wss.close();server.close();process.exit(ok?0:1)
 })().catch(e=>{console.error(e.message.slice(0,200));process.exit(1)})

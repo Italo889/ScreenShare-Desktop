@@ -5,6 +5,42 @@ using ScreenShare;
 if(Updates.Parse("v0.1.0-beta.1")!=new Version(0,1,0,1)||
    Updates.Parse("v0.1.0-beta.1/extra")!=null||Updates.Parse("v0.1.0-beta.2")<=Updates.Parse("v0.1.0-beta.1"))
     throw new Exception("Version check failed");
+if(args[0]=="--shortcut"){
+    var folder=Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory,Guid.NewGuid().ToString("N"))).FullName;
+    var programs=Directory.CreateDirectory(Path.Combine(folder,"Iniciar")).FullName;
+    var exe=Path.Combine(folder,"Aplicação portátil.exe");
+    var path=Path.Combine(programs,StartMenuShortcut.Name);
+    var other=Path.Combine(Directory.CreateDirectory(Path.Combine(folder,"other")).FullName,"ScreenShare.exe");
+    File.Copy(Environment.ProcessPath!,exe);
+    File.Copy(exe,other);
+    Exception? failure=null;
+    var thread=new Thread(()=>{
+        try{
+            if(StartMenuShortcut.Ensure("",exe))throw new Exception("Empty folder accepted");
+            File.WriteAllText(path,"user shortcut");
+            if(StartMenuShortcut.Ensure(programs,exe)||File.ReadAllText(path)!="user shortcut")
+                throw new Exception("Overwrote an existing shortcut");
+            File.Move(path,Path.Combine(folder,"untouched"));
+            if(!StartMenuShortcut.Ensure(programs,exe))throw new Exception("Shortcut missing");
+            var stamp=File.GetLastWriteTimeUtc(path);
+            if(StartMenuShortcut.Ensure(programs,exe)||StartMenuShortcut.Ensure(programs,other)||
+                File.GetLastWriteTimeUtc(path)!=stamp||Directory.GetFiles(programs).Length!=1)
+                throw new Exception("Duplicate or replaced shortcut");
+            File.Move(exe,exe+".old");
+            if(!StartMenuShortcut.Ensure(programs,other))throw new Exception("Broken shortcut not repaired");
+            var saved=Path.Combine(folder,"saved.lnk");
+            File.Move(path,saved);
+            if(StartMenuShortcut.Ensure(programs,other)||File.Exists(path))throw new Exception("Manual removal ignored");
+            Console.WriteLine(saved);
+        }catch(Exception e){failure=e;}
+    });
+    thread.SetApartmentState(ApartmentState.STA);
+    thread.Start();
+    thread.Join();
+    if(failure!=null)throw failure;
+    Console.WriteLine("PASS isolated shortcut, conflict, duplicate, repair, manual removal");
+    return;
+}
 if(args[0]=="--room-code"){
     const string code="0123456789ABCDef-A_B";
     const string site="https://screensharep2p.netlify.app/";

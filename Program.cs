@@ -31,6 +31,8 @@ static class Program
             else if(args.Length>0)window.ContentRendered+=(_,_)=>{
                 window.Snapshot(Path.Combine(AppContext.BaseDirectory,"preview.png"));window.Close();
             };
+            else if(EngineHost.Bundled && !EngineHost.Inside)
+                window.Loaded+=(_,_)=>StartMenuShortcut.Register();
             return app.Run(window);
         }
         if(args[0]=="--check-update")return Updates.CheckCli().GetAwaiter().GetResult();

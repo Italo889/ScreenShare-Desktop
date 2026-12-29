@@ -169,10 +169,10 @@
      <TextBlock x:Name="VersionLabel" Foreground="#C6BADC" FontSize="12"/>
     </Border>
    </DockPanel>
-   <Border x:Name="Nav" CornerRadius="11" HorizontalAlignment="Center" Background="#0D0D15" Padding="3">
+   <Border x:Name="Nav" CornerRadius="14" HorizontalAlignment="Center" Background="#0D0D15" Padding="6">
     <StackPanel Orientation="Horizontal">
-     <Button x:Name="CastTab" Height="34" Width="128" BorderBrush="Transparent" Content="Transmitir" Tag="&#xE7F4;" Click="SelectCast" Background="{StaticResource Primary}"/>
-     <Button x:Name="ViewTab" Height="34" Width="112" BorderBrush="Transparent" Content="Assistir" Tag="&#xE768;" Click="SelectWatch" Background="Transparent"/>
+     <Button x:Name="CastTab" Height="38" Width="136" Margin="0,0,8,0" BorderBrush="Transparent" Content="Transmitir" Tag="&#xE7F4;" Click="SelectCast" Background="{StaticResource Primary}"/>
+     <Button x:Name="ViewTab" Height="38" Width="120" BorderBrush="Transparent" Content="Assistir" Tag="&#xE768;" Click="SelectWatch" Background="Transparent"/>
     </StackPanel>
    </Border>
    </Grid>
@@ -251,13 +251,13 @@
      <Grid Grid.Row="1" Margin="0,16,0,0">
       <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="1.4*"/></Grid.ColumnDefinitions>
       <Button x:Name="Test" FontSize="15" Content="Testar neste PC" Tag="&#xE9D9;" Click="TestClick" Height="50" ToolTip="Teste local de 10 segundos, sem abrir uma sala"/>
-      <Button x:Name="Copy" Content="Copiar link" Tag="&#xE8C8;" Click="CopyClick" Visibility="Collapsed" Height="50"/>
       <Button x:Name="Start" Grid.Column="2" Tag="&#xE768;" BorderBrush="Transparent" Background="{StaticResource Primary}" Content="Iniciar transmissão" Click="StartClick" Height="50" FontSize="15"/>
      </Grid>
-     <DockPanel Grid.Row="2" Margin="2,14,2,0">
-      <Button x:Name="Rotate" DockPanel.Dock="Right" Height="33" Content="Novo link" FontSize="13" Tag="&#xE72C;" Padding="10,3" Click="RotateClick"/>
-      <Button x:Name="CopySaved" DockPanel.Dock="Right" Height="33" Content="Copiar link" FontSize="13" Tag="&#xE8C8;" Margin="0,0,7,0" Padding="9,3" Click="CopySavedClick"/>
-      <TextBlock Style="{StaticResource Glyph}" Text="&#xE71B;" FontSize="15" Margin="0,0,8,0"/>
+     <DockPanel Grid.Row="2" Margin="2,14,2,0" SizeChanged="ArrangeInvite">
+      <StackPanel x:Name="InviteActions" Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Left">
+       <Button x:Name="CopySaved" Height="34" Width="128" Content="Copiar link" FontSize="13" Tag="&#xE8C8;" Margin="0,0,8,0" Padding="5,3" Click="CopySavedClick"/>
+       <Button x:Name="Rotate" Height="34" Content="Novo link" FontSize="13" Tag="&#xE72C;" Margin="0" Padding="10,3" Click="RotateClick"/>
+      </StackPanel>
       <TextBlock Style="{StaticResource Note}" x:Name="RoomHint" VerticalAlignment="Center" Margin="0,0,8,0" Text="O mesmo link vale por 24 h."/>
      </DockPanel>
     </Grid>
@@ -356,10 +356,11 @@
         <TextBox x:Name="RoomInput" Height="46" Margin="39,0,10,0" MaxLength="1024" Background="Transparent" BorderThickness="0"
          Foreground="White" CaretBrush="White" VerticalContentAlignment="Center" SelectionBrush="#9366FF"
          AutomationProperties.Name="Link ou código da sala" TextChanged="RoomEdited" KeyDown="RoomKey"/>
-        <TextBlock x:Name="RoomPlaceholder" Text="Cole o convite aqui" Foreground="#ACA8C1" VerticalAlignment="Center"
-         Margin="43,0,8,0" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+        <TextBlock x:Name="RoomPlaceholder" Text="Cole o link ou o código após o #" Foreground="#ACA8C1" VerticalAlignment="Center"
+         Margin="43,0,8,0" TextWrapping="Wrap" IsHitTestVisible="False"/>
        </Grid>
       </DockPanel>
+      <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Peça o link a quem está transmitindo. Você também pode usar a parte após o #."/>
       <TextBlock x:Name="RoomError" Visibility="Collapsed" TextWrapping="Wrap" Foreground="#FF98A8" Margin="0,9,0,0" AutomationProperties.LiveSetting="Assertive"/>
       <CheckBox x:Name="Eco" Template="{StaticResource Switch}" Content="Modo leve" Cursor="Hand" Margin="0,22,0,21"
        Tag="Exibe até 720p a 30 FPS e prefere uma camada menor quando disponível."/>
@@ -388,8 +389,45 @@
       <TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" Margin="14,0,0,0" Visibility="{Binding Visibility, ElementName=WatchQuality}" IsHitTestVisible="False"/>
      </Grid>
      <Button x:Name="SoundToggle" Width="40" Height="38" Padding="9,0,0,0" Content="" Tag="&#xE995;" ToolTip="Silenciar" AutomationProperties.Name="Silenciar ou ativar som" Click="MuteClick"/>
-     <Slider x:Name="Volume" Width="86" VerticalAlignment="Center" Minimum="0" Maximum="100" Value="80" Margin="10,0,12,0"
-       ValueChanged="VolumeChanged" AutomationProperties.Name="Volume"/>
+     <Slider x:Name="Volume" Width="116" Height="36" VerticalAlignment="Center" Minimum="0" Maximum="100" Value="80"
+       Margin="10,0,5,0" IsMoveToPointEnabled="True" SmallChange="5" LargeChange="10"
+       ValueChanged="VolumeChanged" PreviewMouseWheel="VolumeWheel" AutomationProperties.Name="Volume"
+       ToolTip="Clique para ajustar ou use a roda do mouse" Cursor="Hand">
+      <Slider.Template>
+       <ControlTemplate TargetType="Slider">
+        <Grid Background="Transparent">
+         <Border Margin="6,0" Height="5" Background="#464357" CornerRadius="2.5"/>
+         <Track x:Name="PART_Track" VerticalAlignment="Stretch">
+          <Track.DecreaseRepeatButton>
+           <RepeatButton Command="{x:Static Slider.DecreaseLarge}" Focusable="False">
+            <RepeatButton.Template>
+             <ControlTemplate TargetType="RepeatButton">
+              <Grid Background="Transparent"><Border Height="5" CornerRadius="2.5" Margin="6,0,-6,0" Background="#AD8AFF"/></Grid>
+             </ControlTemplate>
+            </RepeatButton.Template>
+           </RepeatButton>
+          </Track.DecreaseRepeatButton>
+          <Track.Thumb>
+           <Thumb Width="14">
+            <Thumb.Template>
+             <ControlTemplate TargetType="Thumb">
+              <Grid Background="Transparent"><Ellipse Width="14" Height="14" Fill="#F4EFFF" Stroke="#AC83FF" StrokeThickness="1.5"/></Grid>
+             </ControlTemplate>
+            </Thumb.Template>
+           </Thumb>
+          </Track.Thumb>
+          <Track.IncreaseRepeatButton>
+           <RepeatButton Command="{x:Static Slider.IncreaseLarge}" Focusable="False">
+            <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template>
+           </RepeatButton>
+          </Track.IncreaseRepeatButton>
+         </Track>
+        </Grid>
+       </ControlTemplate>
+      </Slider.Template>
+     </Slider>
+     <TextBlock x:Name="VolumeLabel" Text="{Binding Value,ElementName=Volume,StringFormat={}{0:0}%}"
+       FontSize="13" Foreground="#E2D6FF" Width="38" TextAlignment="Center" VerticalAlignment="Center" Margin="0,0,8,0"/>
      <TextBlock x:Name="WatchInfo" FontSize="13" Foreground="#DAD3F3" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="6,0,12,0"/>
     </DockPanel>
    </Border>
