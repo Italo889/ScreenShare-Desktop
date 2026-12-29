@@ -5,6 +5,19 @@ using ScreenShare;
 if(Updates.Parse("v0.1.0-beta.1")!=new Version(0,1,0,1)||
    Updates.Parse("v0.1.0-beta.1/extra")!=null||Updates.Parse("v0.1.0-beta.2")<=Updates.Parse("v0.1.0-beta.1"))
     throw new Exception("Version check failed");
+if(args[0]=="--room-code"){
+    const string code="0123456789ABCDef-A_B";
+    const string site="https://screensharep2p.netlify.app/";
+    foreach(string value in new[]{code," #"+code+" ",site+"#"+code,site+"index.html?test=1#"+code})
+        if(RoomCode.Parse(value)!=code)throw new Exception("Valid invitation rejected");
+    foreach(string bad in new[]{"",site,"#123",new string('A',65),"javascript:"+code,
+        "https://screensharep2p.netlify.app.example.com/#"+code,"https://you@screensharep2p.netlify.app/#"+code,
+        "https://screensharep2p.netlify.app:9999/#"+code,site+"#"+code+"?bad",site+"#"+code+"/other",
+        "http://screensharep2p.netlify.app/#"+code,"https://other.test/#"+code})
+        if(RoomCode.Parse(bad)!=null)throw new Exception("Invalid invitation accepted");
+    Console.WriteLine("PASS 16 valid and invalid invitation checks");
+    return;
+}
 if(args[0]=="--profiles"){
     const long gb=1L<<30;
     foreach(var (ram,threads,vram,mode) in new[]{

@@ -8,7 +8,7 @@ using System.Text.Json;
 
 namespace ScreenShare;
 
-sealed class Room : IAsyncDisposable
+sealed partial class Room : IAsyncDisposable
 {
     const string Host="screenshare-p2p-signaling.screensharep2p.workers.dev";
     static string RandomId() => Convert.ToHexString(RandomNumberGenerator.GetBytes(18));
@@ -21,6 +21,7 @@ sealed class Room : IAsyncDisposable
     readonly string api;
     readonly Uri ws;
     readonly Profile profile;
+    readonly bool viewer;
     readonly bool simulcast;
     readonly HashSet<string> viewers=[];
     volatile int count;
@@ -41,14 +42,21 @@ sealed class Room : IAsyncDisposable
         if(value.Length!=64 || !value.All(char.IsAsciiHexDigit)) throw new Notice("Identidade local indisponível.");
         return value;
     }
-    public Room(Profile profile,string roomId,bool simulcast)
+    public Room(Profile profile,string roomId,bool simulcast,bool viewer=false,int testPort=0)
     {
         this.profile=profile;this.simulcast=simulcast;
-        if(roomId.Length!=36||!roomId.All(char.IsAsciiHexDigit))throw new Notice("Sala inválida.");
+        this.viewer=viewer;
+        if(!RoomCode.Valid(roomId))throw new Notice("Sala inválida.");
         room=roomId;
-        var device=Device();
+        var device=testPort==0?Device():RandomId()+RandomId();
         api="https://"+Host+"/api/realtime/"+room;
         ws=new Uri("wss://"+Host+"/ws/"+room+"?device="+device);
+#if LOCAL_WATCH
+        if(viewer && testPort is >1024 and <=65535){
+            api=$"http://127.0.0.1:{testPort}/api/realtime/{room}";
+            ws=new Uri($"ws://127.0.0.1:{testPort}/ws/{room}?device={device}");
+        }
+#endif
         socket.Options.SetRequestHeader("Origin","https://screensharep2p.netlify.app");
         socket.Options.KeepAliveInterval=TimeSpan.FromSeconds(12);
         socket.Options.KeepAliveTimeout=TimeSpan.FromSeconds(10);
@@ -59,7 +67,7 @@ sealed class Room : IAsyncDisposable
         await socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(msg).AsMemory(),WebSocketMessageType.Text,true,ct);
     async Task<JsonElement> Receive(CancellationToken ct)
     {
-        var buffer=new byte[32768]; int n=0;
+        var buffer=new byte[viewer?98304:32768]; int n=0;
         while(n<buffer.Length) {
             var result=await socket.ReceiveAsync(buffer.AsMemory(n),ct);
             if(result.MessageType!=WebSocketMessageType.Text) break;
@@ -148,7 +156,8 @@ sealed class Room : IAsyncDisposable
         if(socket.State==WebSocketState.Open) {
             try {
                 using var finish=new CancellationTokenSource(1500);
-                if(!Reconnecting)await Send(new {type="end"},finish.Token);
+                if(viewer)await Send(new {type="leave"},finish.Token);
+                else if(!Reconnecting)await Send(new {type="end"},finish.Token);
                 await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure,"end",finish.Token);
             } catch { }
         }

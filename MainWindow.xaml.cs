@@ -22,6 +22,9 @@ public partial class MainWindow : Window
     bool testing;
     void ArrangeStudio()
     {
+        bool narrow=ActualWidth<938;
+        Grid.SetRow(Nav,narrow?1:0);
+        Nav.Margin=narrow?new Thickness(0,12,0,0):new Thickness();
         bool compact=ActualWidth<972;
         PanelColumn.Width=new GridLength(compact?0:ActualWidth>=1200?452:420);
         Grid.SetRow(Panel,compact?1:0);
@@ -77,9 +80,11 @@ public partial class MainWindow : Window
         // Extra video layers are opt-in until bandwidth and encoder capacity are known.
         Layers.IsChecked=false;
         Modes.SelectedIndex=StartupProfile.Select(ram,Environment.ProcessorCount,StartupProfile.VideoMemory());
+        SetupWatch();
         RefreshList();
         ArrangeStudio();
         Closing+=(_,e)=>{
+            if(viewStop!=null){e.Cancel=true;closing=true;viewStop.Cancel();return;}
             if(retry==null) return;
             e.Cancel=true;
             closing=true;
@@ -100,9 +105,12 @@ public partial class MainWindow : Window
     void Sync()
     {
         var hasTarget=SourceList.SelectedItem!=null;
+        ViewTab.IsEnabled=retry==null&&!updating;
+        CastTab.IsEnabled=viewStop==null&&!updating;
         Placeholder.Visibility=hasTarget?Visibility.Collapsed:Visibility.Visible;
         Options.IsEnabled=retry==null&&!updating;
-        CopySaved.IsEnabled=Rotate.IsEnabled=Update.IsEnabled=retry==null&&!updating;
+        CopySaved.IsEnabled=Rotate.IsEnabled=retry==null&&!updating;
+        Update.IsEnabled=retry==null&&viewStop==null&&!updating;
         Test.IsEnabled=retry==null && hasTarget&&!updating;
         Start.IsEnabled=!stopping&&!updating && (hasTarget || retry!=null);
         Options.Opacity=Options.IsEnabled?1:.72;

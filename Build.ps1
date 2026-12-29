@@ -20,6 +20,7 @@ try {
         }
     }
     if($env:OBS_ZIP){ & ./Bundle.ps1 -ObsZip $env:OBS_ZIP } else { & ./Bundle.ps1 }
+    & ./Prepare-FFmpeg.ps1
     & .\native\build.cmd
     if($LASTEXITCODE){throw 'Erro ao compilar a biblioteca nativa.'}
     dotnet restore ScreenShare.csproj --configfile NuGet.Config

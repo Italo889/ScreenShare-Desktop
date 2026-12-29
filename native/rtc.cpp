@@ -295,3 +295,5 @@ static void deliverCompressed(webrtc::scoped_refptr<gpu::Unit> unit){
     }
     if(target)target->push(std::move(unit));
 }
+
+#include "receiver.hpp"

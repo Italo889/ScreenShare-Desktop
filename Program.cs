@@ -16,6 +16,14 @@ static class Program
     [STAThread]
     public static int Main(string[] args){
         if(args.Length>0&&args[0]=="--apply")return Updates.Apply(args);
+#if LOCAL_WATCH
+        if(args.Length>0&&args[0]=="--watch-test"){
+            var testApp=new System.Windows.Application();
+            var testWindow=new MainWindow();
+            testWindow.ContentRendered+=async (_,_)=>await testWindow.ExerciseViewer(args);
+            return testApp.Run(testWindow);
+        }
+#endif
         if(args.Length==0||args[0] is "--exercise" or "--preview"){
             var app=new System.Windows.Application();
             var window=new MainWindow();

@@ -3,13 +3,14 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <DefineConstants Condition="'$(LocalWatch)'=='true'">$(DefineConstants);LOCAL_WATCH</DefineConstants>
     <UseWPF>true</UseWPF>
     <PlatformTarget>x64</PlatformTarget>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.1.0-beta.3</Version>
-    <FileVersion>0.1.0.3</FileVersion>
-    <AssemblyVersion>0.1.0.3</AssemblyVersion>
+    <Version>0.1.0-beta.4</Version>
+    <FileVersion>0.1.0.4</FileVersion>
+    <AssemblyVersion>0.1.0.4</AssemblyVersion>
     <ApplicationIcon>Assets\ScreenShare.ico</ApplicationIcon>
     <Product>ScreenShare Desktop</Product>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

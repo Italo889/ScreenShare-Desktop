@@ -1,29 +1,22 @@
-## ScreenShare Desktop 0.1.0 beta 3 · 29/12/2026
+## ScreenShare Desktop 0.1.0 beta 4 · 29/12/2026
 
-Já usa o app? Pare a transmissão, clique em **Buscar atualizações** e confirme. O app verifica a assinatura e reinicia. A cópia anterior fica em `.bak`.
+**Já usa o aplicativo?** Encerre a transmissão e clique em **Buscar atualizações**. O app verifica a assinatura, reinicia e mantém a versão anterior em `.bak`.
 
-Para o primeiro uso, baixe apenas **ScreenShare.exe** e salve em uma pasta com permissão de gravação. O arquivo `.sig` é usado pelo atualizador. O EXE já inclui os componentes necessários do OBS, .NET e Visual C++.
+**Primeiro acesso** — [Baixe apenas o ScreenShare.exe](https://github.com/Italo889/ScreenShare-Desktop/releases/download/v0.1.0-beta.4/ScreenShare.exe). Salve em uma pasta com permissão de gravação e abra o arquivo. O app é portátil e extrai suas bibliotecas em `.local`. Não precisa instalar OBS ou .NET. O arquivo `.sig` é para o atualizador.
 
 ### Novidades
 
-- Nova interface com ícone próprio, painel de configuração e indicadores de resolução, FPS e bitrate.
-- O link da sala pode ser reutilizado por até 24 horas na mesma pasta do app. **Novo link** gera outro endereço para as próximas transmissões.
-- A opção **Qualidade no navegador** envia três resoluções para o espectador escolher. Ela começa desligada e usa mais upload e processamento.
-- Em uma camada, o app tenta codificar o vídeo diretamente na GPU com NVIDIA NVENC, AMD AMF ou Intel Quick Sync. Se necessário, tenta o modo de compatibilidade e pode usar x264 na CPU.
-- O perfil inicial considera memória, processador e memória de vídeo. Todos os perfis de 720p30 a 1080p60 continuam disponíveis.
-
-### Correções
-
-- O app reconhece a mesma janela quando o título muda entre a seleção e o início do teste. Continua verificando a identidade da janela e do processo.
-- O motor aguarda a liberação das fontes de captura antes de encerrar o OBS.
-- O cabeçalho mostra somente a versão do aplicativo.
+- A aba **Assistir** abre a transmissão no próprio app. Cole o link do ScreenShare ou o código completo após o `#` e clique em **Entrar na sala**.
+- Controle o volume, silencie o áudio ou use **F11** para alternar a tela cheia. Quando a sala oferece várias camadas, você pode escolher a qualidade.
+- O player tenta decodificar H.264 na GPU via Direct3D 11 e usa a CPU se a aceleração estiver indisponível ou falhar. O indicador **H.264 GPU** ou **H.264 CPU** mostra qual caminho está ativo.
+- O **Modo leve** prefere a camada média quando disponível e limita a exibição a 720p e 30 FPS. Se o transmissor enviar apenas uma camada, o app ainda precisa decodificar a resolução original.
 
 ### Limites desta beta
 
-A GPU direta funciona com uma camada. As três resoluções usam o modo de compatibilidade. Em PCs modestos, comece com **720p30** e mantenha **Qualidade no navegador** desligada. AMD, Intel e a troca de qualidade no site ainda precisam de validação em uso real.
+Você pode assistir ou transmitir, uma função por vez. O player foi testado localmente com vídeo sintético e uma GTX 1660 SUPER. Ainda faltam testes com salas reais, AMD, Intel e vídeo integrado. Em máquinas sem aceleração de exibição, o FPS pode ficar abaixo de 30.
 
-Requer Windows 10 ou 11 x64 com Direct3D 11 e driver de vídeo compatível. Para áudio por aplicativo, prefira Windows 11. A transmissão usa a cota do Cloudflare SFU. O executável não possui assinatura Authenticode do Windows.
+Requer Windows 10 ou 11 x64 com Direct3D 11 e driver compatível. O EXE usa uma assinatura própria para as atualizações e não tem assinatura Authenticode do Windows.
 
-Ao enviar feedback, informe o modelo da GPU, a resolução, o FPS mostrado no teste e se a opção **Qualidade no navegador** estava ligada. Não compartilhe o link da sala nem a pasta `.local`.
+Para relatar problemas, informe o modelo da GPU, a resolução, o FPS, o indicador de decodificação e se usou o modo leve. Preserve a privacidade da sala e evite compartilhar o link, o código ou a pasta `.local`.
 
-[Histórico de mudanças](https://github.com/Italo889/ScreenShare-Desktop/blob/v0.1.0-beta.3/CHANGELOG.md) · [Instruções](https://github.com/Italo889/ScreenShare-Desktop/blob/v0.1.0-beta.3/README.md) · [Código GPLv3 e componentes de terceiros](https://github.com/Italo889/ScreenShare-Desktop/blob/v0.1.0-beta.3/COMPONENTS.md)
+[Histórico de mudanças](https://github.com/Italo889/ScreenShare-Desktop/blob/v0.1.0-beta.4/CHANGELOG.md) · [Instruções](https://github.com/Italo889/ScreenShare-Desktop/blob/v0.1.0-beta.4/README.md) · [Código GPLv3 e componentes de terceiros](https://github.com/Italo889/ScreenShare-Desktop/blob/v0.1.0-beta.4/COMPONENTS.md)

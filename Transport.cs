@@ -6,7 +6,7 @@ using System.Threading.Channels;
 
 namespace ScreenShare;
 
-static class Transport
+static partial class Transport
 {
     const string Lib="ScreenShareTransport";
     public static nint Picture,Sound;
@@ -27,9 +27,10 @@ static class Transport
     [DllImport(Lib)] internal static extern int Stats(out long bytes,out int high,out int medium,out int low);
     internal static readonly Channel<string> Events=Channel.CreateUnbounded<string>();
     static readonly Notify notify=s=>Events.Writer.TryWrite(s);
-    public static void Load()
+    public static void Load(bool viewer=false)
     {
-        CaptureBundle.Prepare();
+        if(Picture!=0)return;
+        CaptureBundle.Prepare(viewer);
         var app=Assembly.GetExecutingAssembly();
         using var source=app.GetManifestResourceStream("Transport.dll")!;
         var hash=SHA256.HashData(source);source.Position=0;

@@ -2,6 +2,19 @@
 
 Datas de publicação no horário de Brasília.
 
+## [0.1.0 beta 4](https://github.com/Italo889/ScreenShare-Desktop/releases/tag/v0.1.0-beta.4) · 29/12/2026
+
+### Novidades
+
+- A aba **Assistir** abre a transmissão no próprio app. Cole o link do ScreenShare ou o código completo após o `#` e clique em **Entrar na sala**.
+- Controle o volume, silencie o áudio ou use **F11** para alternar a tela cheia. Quando a sala oferece várias camadas, você pode escolher a qualidade.
+- O player tenta decodificar H.264 na GPU via Direct3D 11 e usa a CPU se a aceleração estiver indisponível ou falhar. O indicador **H.264 GPU** ou **H.264 CPU** mostra qual caminho está ativo.
+- O **Modo leve** prefere a camada média quando disponível e limita a exibição a 720p e 30 FPS. Se o transmissor enviar apenas uma camada, o app ainda precisa decodificar a resolução original.
+
+### Limites desta beta
+
+Você pode assistir ou transmitir, uma função por vez. O player foi testado localmente com vídeo sintético e uma GTX 1660 SUPER. Ainda faltam testes com salas reais, AMD, Intel e vídeo integrado. Em máquinas sem aceleração de exibição, o FPS pode ficar abaixo de 30.
+
 ## [0.1.0 beta 3](https://github.com/Italo889/ScreenShare-Desktop/releases/tag/v0.1.0-beta.3) · 29/12/2026
 
 ### Novidades

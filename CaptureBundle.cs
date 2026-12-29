@@ -19,18 +19,23 @@ internal static class CaptureBundle
     public static nint Obs {get;private set;}
     const uint UserDirs=0x400, System32=0x800;
 
-    public static void Prepare()
+    public static void Prepare(bool viewer=false)
     {
         if(Obs!=0)return;
         using var data=Assembly.GetExecutingAssembly().GetManifestResourceStream("capture.zip")
             ?? throw new Notice("O pacote de captura está ausente. Baixe o EXE novamente.");
         var id=Convert.ToHexString(SHA256.HashData(data));
         data.Position=0;
-        var folder=Directory.CreateDirectory(Path.Combine(EngineHost.Root,".local","capture-"+id)).FullName;
+        var folder=Directory.CreateDirectory(Path.Combine(EngineHost.Root,".local",(viewer?"decode-":"capture-")+id)).FullName;
         using var zip=new ZipArchive(data,ZipArchiveMode.Read);
         if(EngineHost.Inside)EngineHost.CheckHost(new DirectoryInfo(AppContext.BaseDirectory));
         var expected=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(var e in zip.Entries){
+            // Pinned dependencies of the FFmpeg H.264 decoder. No OBS plugins,
+            // capture helpers or encoder probes in the viewer's runtime.
+            if(viewer&&e.FullName is not ("bin/64bit/avcodec-61.dll" or "bin/64bit/avutil-59.dll"
+                or "bin/64bit/swresample-5.dll" or "bin/64bit/libx264-164.dll"
+                or "bin/64bit/zlib.dll" or "bin/64bit/vcruntime140.dll"))continue;
             var path=Path.GetFullPath(Path.Combine(folder,e.FullName));
             if(!path.StartsWith(folder+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)||!expected.Add(path))
                 throw new Notice("Pacote de captura inválido.");
@@ -58,10 +63,11 @@ internal static class CaptureBundle
         Root=folder;
         string bin=Path.Combine(folder,"bin","64bit");
         string plugins=Path.Combine(folder,"obs-plugins","64bit");
-        foreach(string directory in new[]{bin,plugins}){
+        foreach(string directory in viewer?new[]{bin}:new[]{bin,plugins}){
             if(Directory.EnumerateFiles(directory).Any(file=>!expected.Contains(file)))
                 throw new Notice("Biblioteca inesperada na pasta de captura. Use uma pasta nova.");
         }
+        if(viewer)return; // Playback loads only FFmpeg via verified absolute paths.
         if(!SetDefaultDllDirectories(UserDirs|System32)||AddDllDirectory(bin)==0||AddDllDirectory(plugins)==0)
             throw new Notice("O Windows não conseguiu preparar as bibliotecas de captura.");
         try{Obs=NativeLibrary.Load(Path.Combine(bin,"obs.dll"));}
