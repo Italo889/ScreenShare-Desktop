@@ -33,30 +33,28 @@ sealed partial class Room : IAsyncDisposable
     public static string LinkFor(string id)=>"https://screensharep2p.netlify.app/#"+id;
     public string Link=>LinkFor(room);
 
-    static string Device()
-    {
-        var dir=Directory.CreateDirectory(Path.Combine(EngineHost.Root,".local"));
-        var path=Path.Combine(dir.FullName,"device");
-        if(!File.Exists(path)) File.WriteAllText(path,Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
-        string value=File.ReadAllText(path);
-        if(value.Length!=64 || !value.All(char.IsAsciiHexDigit)) throw new Notice("Identidade local indisponível.");
-        return value;
-    }
-    public Room(Profile profile,string roomId,bool simulcast,bool viewer=false,int testPort=0)
+    static string Device()=>RoomLink.Device(Path.Combine(EngineHost.Root,".local"));
+    static readonly string TestDevice=RandomId()+RandomId();
+    public Room(Profile profile,string roomId,bool simulcast,bool viewer=false,int testPort=0,string? ticket=null)
     {
         this.profile=profile;this.simulcast=simulcast;
         this.viewer=viewer;
-        if(!RoomCode.Valid(roomId))throw new Notice("Sala inválida.");
+        if(ticket==null ? !RoomCode.Valid(roomId) : !viewer||!ValidTicket(ticket))throw new Notice("Sala inválida.");
         room=roomId;
-        var device=testPort==0?Device():RandomId()+RandomId();
-        api="https://"+Host+"/api/realtime/"+room;
-        ws=new Uri("wss://"+Host+"/ws/"+room+"?device="+device);
+        var device=testPort==0?Device():TestDevice;
+        var route=ticket!=null?"guest":"direct";
+        var header=ticket!=null?"X-Viewer-Pass":"X-Room-Id";
+        api="https://"+Host+"/api/realtime/"+route;
+        ws=new Uri("wss://"+Host+"/ws/"+route);
 #if LOCAL_WATCH
         if(viewer && testPort is >1024 and <=65535){
-            api=$"http://127.0.0.1:{testPort}/api/realtime/{room}";
-            ws=new Uri($"ws://127.0.0.1:{testPort}/ws/{room}?device={device}");
+            api=$"http://127.0.0.1:{testPort}/api/realtime/{route}";
+            ws=new Uri($"ws://127.0.0.1:{testPort}/ws/{route}");
         }
 #endif
+        socket.Options.SetRequestHeader("X-Device-Token",device);
+        socket.Options.SetRequestHeader(header,ticket??room);
+        http.DefaultRequestHeaders.Add(header,ticket??room);
         socket.Options.SetRequestHeader("Origin","https://screensharep2p.netlify.app");
         socket.Options.KeepAliveInterval=TimeSpan.FromSeconds(12);
         socket.Options.KeepAliveTimeout=TimeSpan.FromSeconds(10);
@@ -84,6 +82,8 @@ sealed partial class Room : IAsyncDisposable
         await socket.ConnectAsync(ws,timeout.Token);
         await Send(new {type="join", role="broadcaster",peerId,presetKey=profile.Preset},timeout.Token);
         var joined=await Receive(timeout.Token);
+        if(Value(joined,"code")=="not-owner")throw new Notice("Esta sala pertence a outro dispositivo. Clique em Novo link.");
+        if(Value(joined,"code")=="rate-limited")throw new Notice("Limite de novas salas atingido. Aguarde um minuto.");
         if(joined.GetProperty("type").GetString()!="joined") throw new Notice("A Cloudflare recusou a entrada na sala.");
         if(joined.GetProperty("transportMode").GetString()!="sfu") throw new Notice(Quota);
         foreach(var id in joined.GetProperty("viewerIds").EnumerateArray()) viewers.Add(id.GetString()!);

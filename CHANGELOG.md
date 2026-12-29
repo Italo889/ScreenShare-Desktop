@@ -2,6 +2,17 @@
 
 Datas de publicação no horário de Brasília.
 
+## [0.1.0 beta 6](https://github.com/Italo889/ScreenShare-Desktop/releases/tag/v0.1.0-beta.6) · 29/12/2026
+
+### Novidades
+
+- Ao vivo, clique em **Código da sala** para gerar um convite de seis dígitos. Clique no número para copiá-lo e acompanhe a validade no contador.
+- Na aba **Assistir**, digite o código ou cole o link. O número vale por até dez minutos e só permite assistir à transmissão atual. Se ela reiniciar, peça outro código. O vencimento do número não interrompe a reprodução em andamento.
+- **Copiar link** continua disponível. O aplicativo reutiliza o endereço por até 24 horas. O link completo também funciona no navegador e nas versões anteriores.
+- Os novos links ficam vinculados à identidade local do transmissor desde a criação. O convite numérico não entrega o link reutilizável. Há limites para tentativas e criação de salas.
+
+Para usar o número, tanto quem transmite quanto quem assiste precisa da beta 6 ou mais recente. Compartilhe os convites apenas com pessoas de confiança.
+
 ## [0.1.0 beta 5](https://github.com/Italo889/ScreenShare-Desktop/releases/tag/v0.1.0-beta.5) · 29/12/2026
 
 ### Novidades

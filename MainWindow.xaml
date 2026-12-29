@@ -256,7 +256,28 @@
      <DockPanel Grid.Row="2" Margin="2,14,2,0" SizeChanged="ArrangeInvite">
       <StackPanel x:Name="InviteActions" Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Left">
        <Button x:Name="CopySaved" Height="34" Width="128" Content="Copiar link" FontSize="13" Tag="&#xE8C8;" Margin="0,0,8,0" Padding="5,3" Click="CopySavedClick"/>
-       <Button x:Name="Rotate" Height="34" Content="Novo link" FontSize="13" Tag="&#xE72C;" Margin="0" Padding="10,3" Click="RotateClick"/>
+       <Button x:Name="CopyCode" Height="34" Width="144" FontSize="13" Padding="5,3" Click="ShortCodeClick"
+         ToolTipService.ShowOnDisabled="True" AutomationProperties.LiveSetting="Polite">
+        <Button.Style>
+         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+          <Setter Property="Tag" Value="&#xE75F;"/>
+          <Style.Triggers>
+           <DataTrigger Binding="{Binding Visibility, ElementName=CodeNumber}" Value="Visible">
+            <Setter Property="Tag" Value="&#xE8C8;"/>
+            <Setter Property="Background" Value="#30234C"/>
+            <Setter Property="BorderBrush" Value="#9366F2"/>
+            <Setter Property="Foreground" Value="#E2D6FF"/>
+           </DataTrigger>
+          </Style.Triggers>
+         </Style>
+        </Button.Style>
+        <Grid>
+         <TextBlock x:Name="CodeLabel" Text="Código da sala" VerticalAlignment="Center"/>
+         <TextBlock x:Name="CodeNumber" Visibility="Collapsed" FontFamily="Consolas" FontWeight="Bold"
+                    FontSize="18" VerticalAlignment="Center"/>
+        </Grid>
+       </Button>
+       <Button x:Name="Rotate" Height="34" Content="Novo link" FontSize="13" Tag="&#xE72C;" Margin="8,0,0,0" Padding="10,3" Click="RotateClick"/>
       </StackPanel>
       <TextBlock Style="{StaticResource Note}" x:Name="RoomHint" VerticalAlignment="Center" Margin="0,0,8,0" Text="O mesmo link vale por 24 h."/>
      </DockPanel>
@@ -356,11 +377,11 @@
         <TextBox x:Name="RoomInput" Height="46" Margin="39,0,10,0" MaxLength="1024" Background="Transparent" BorderThickness="0"
          Foreground="White" CaretBrush="White" VerticalContentAlignment="Center" SelectionBrush="#9366FF"
          AutomationProperties.Name="Link ou código da sala" TextChanged="RoomEdited" KeyDown="RoomKey"/>
-        <TextBlock x:Name="RoomPlaceholder" Text="Cole o link ou o código após o #" Foreground="#ACA8C1" VerticalAlignment="Center"
+        <TextBlock x:Name="RoomPlaceholder" Text="Cole o link ou digite o código de 6 dígitos" Foreground="#ACA8C1" VerticalAlignment="Center"
          Margin="43,0,8,0" TextWrapping="Wrap" IsHitTestVisible="False"/>
        </Grid>
       </DockPanel>
-      <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Peça o link a quem está transmitindo. Você também pode usar a parte após o #."/>
+      <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" Text="Quem está ao vivo pode gerar o código na aba Transmitir. O link completo também funciona."/>
       <TextBlock x:Name="RoomError" Visibility="Collapsed" TextWrapping="Wrap" Foreground="#FF98A8" Margin="0,9,0,0" AutomationProperties.LiveSetting="Assertive"/>
       <CheckBox x:Name="Eco" Template="{StaticResource Switch}" Content="Modo leve" Cursor="Hand" Margin="0,22,0,21"
        Tag="Exibe até 720p a 30 FPS e prefere uma camada menor quando disponível."/>

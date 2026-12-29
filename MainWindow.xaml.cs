@@ -18,6 +18,12 @@ public partial class MainWindow : Window
     CancellationTokenSource? retry;
     string? link;
     string? sessionRoomId;
+    Room.Invite? invite;
+    CancellationTokenSource? issuing;
+    string savedHint="O mesmo link vale por 24 h.";
+    string? inviteError;
+    string? copyFeedback;
+    long feedbackUntil;
     readonly Stopwatch elapsed=new();
     readonly System.Windows.Threading.DispatcherTimer ticker=new(){Interval=TimeSpan.FromSeconds(1)};
     bool testing;
@@ -40,7 +46,7 @@ public partial class MainWindow : Window
     }
     void ArrangeInvite(object sender,SizeChangedEventArgs e)
     {
-        bool stacked=e.NewSize.Width<460;
+        bool stacked=e.NewSize.Width<590;
         DockPanel.SetDock(InviteActions,stacked?Dock.Bottom:Dock.Right);
         InviteActions.Margin=stacked?new Thickness(0,10,0,0):new Thickness();
     }
@@ -82,7 +88,10 @@ public partial class MainWindow : Window
         var bounds=SystemParameters.WorkArea;
         Width=Math.Min(bounds.Width,Width);
         SizeChanged+=(_,_)=>ArrangeStudio();
-        ticker.Tick+=(_,_)=>TimerLabel.Text=elapsed.Elapsed.ToString(@"hh\:mm\:ss");
+        ticker.Tick+=(_,_)=>{
+            TimerLabel.Text=elapsed.Elapsed.ToString(@"hh\:mm\:ss");
+            if(invite!=null)RefreshInvite();
+        };
         Height=Math.Min(bounds.Height,Height);
         Modes.ItemsSource=Profile.All;
         VersionLabel.Text=Updates.Label;
@@ -121,6 +130,7 @@ public partial class MainWindow : Window
         Options.IsEnabled=retry==null&&!updating;
         CopySaved.IsEnabled=!updating;
         Rotate.IsEnabled=retry==null&&!updating;
+        SyncInvite();
         Update.IsEnabled=retry==null&&viewStop==null&&!updating;
         Test.IsEnabled=retry==null && hasTarget&&!updating;
         Start.IsEnabled=!stopping&&!updating && (hasTarget || retry!=null);
@@ -128,6 +138,37 @@ public partial class MainWindow : Window
         Start.Background=retry==null?(Brush)FindResource("Primary"):Ink("#B62643");
         Start.Tag=retry==null?"\uE768":"\uE71A";
         Start.Content=stopping?"Encerrando…":retry==null?"Iniciar transmissão":testing?"Parar teste":"Parar transmissão";
+    }
+    void SyncInvite()
+    {
+        if(link==null){
+            issuing?.Cancel();
+            issuing=null;
+            invite=null;
+            inviteError=null;
+            copyFeedback=null;
+        }
+        RefreshInvite();
+    }
+    void RefreshInvite()
+    {
+        var seconds=((invite?.Deadline??0)-Environment.TickCount64+999)/1000;
+        if(invite!=null&&seconds<=0){
+            invite=null;
+            inviteError="Código expirado. Clique para gerar outro.";
+        }
+        CopyCode.IsEnabled=link!=null&&!stopping&&issuing==null;
+        CodeNumber.Visibility=invite==null?Visibility.Collapsed:Visibility.Visible;
+        CodeLabel.Visibility=invite==null?Visibility.Visible:Visibility.Collapsed;
+        CodeLabel.Text=issuing!=null?"Gerando…":"Código da sala";
+        CodeNumber.Text=invite==null?"":invite.Code.Insert(3," ");
+        CopyCode.ToolTip=link==null?"Inicie a transmissão para gerar o código.":
+            invite==null?"Gerar um código de 6 dígitos válido por até 10 minutos":"Clique para copiar o código da sala";
+        System.Windows.Automation.AutomationProperties.SetName(CopyCode,invite==null?CodeLabel.Text:
+            "Copiar código da sala "+string.Join(" ",invite.Code.ToCharArray()));
+        RoomHint.Text=invite!=null
+            ? (copyFeedback!=null&&Environment.TickCount64<feedbackUntil?copyFeedback:$"Expira em {seconds/60:00}:{seconds%60:00}")
+            : link==null?savedHint:inviteError??"Convite válido por até 10 min.";
     }
     void SettingsChanged(object sender,SelectionChangedEventArgs e)
     {
@@ -190,7 +231,7 @@ public partial class MainWindow : Window
     {
         try{
             var saved=RoomLink.Get(Path.Combine(AppContext.BaseDirectory,".local"),DateTimeOffset.UtcNow,rotate);
-            RoomHint.Text=$"Mesmo link até {saved.Expires.LocalDateTime:dd/MM 'às' HH:mm}.";
+            RoomHint.Text=savedHint=$"Mesmo link até {saved.Expires.LocalDateTime:dd/MM 'às' HH:mm}.";
             return saved.Id;
         }catch(Exception error)when(error is IOException or UnauthorizedAccessException){
             ShowStatus(new("Falha ao salvar o link.","Verifique a permissão de gravação na pasta do EXE e tente de novo.",Error:true));
@@ -211,6 +252,33 @@ public partial class MainWindow : Window
         // Keep the original room even if the saved invitation expires mid-stream.
         var id=sessionRoomId??ChooseRoom(false);
         if(id!=null)CopyLink(Room.LinkFor(id));
+    }
+    async void ShortCodeClick(object sender,RoutedEventArgs e)
+    {
+        if(link==null||stopping||issuing!=null||RoomCode.Parse(link) is not string id)return;
+        RefreshInvite();
+        if(invite!=null){
+            try{Clipboard.SetText(invite.Code);copyFeedback="Código copiado";}
+            catch(ExternalException){copyFeedback="Falha ao copiar. Tente de novo.";}
+            feedbackUntil=Environment.TickCount64+1500;
+            RefreshInvite();
+            return;
+        }
+        using var request=new CancellationTokenSource();
+        issuing=request;
+        inviteError=null;
+        copyFeedback=null;
+        RefreshInvite();
+        try{
+            var result=await Room.IssueInvite(id,localPort,request.Token);
+            if(request.IsCancellationRequested||issuing!=request)return;
+            invite=result;
+        }catch(OperationCanceledException)when(request.IsCancellationRequested){}
+        catch(Exception ex){
+            if(issuing==request)inviteError=ex is Notice?ex.Message:"Código indisponível. Use o link completo.";
+        }finally{
+            if(issuing==request){issuing=null;RefreshInvite();}
+        }
     }
     async void Begin(bool test)
     {
@@ -272,6 +340,7 @@ public partial class MainWindow : Window
             if(active&&!elapsed.IsRunning){elapsed.Start();ticker.Start();}
             Figures(status.Fps,status.Mbps,status.VideoHeight);
         }
+        SyncInvite();
         Dot.Fill=Ink(status.Error?"#FB7185":link!=null||status.Done?"#5EE29B":"#A78BFA");
         State.Text=status.Text;
         Details.Text=status.Fps.HasValue && SourceList.SelectedItem is Target target

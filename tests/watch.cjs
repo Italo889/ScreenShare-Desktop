@@ -8,7 +8,9 @@ const root=path.resolve('dist/player-test')
 const phases=[]
 ;(async()=>{
  const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',
- args:['--disable-background-networking','--disable-features=WebRtcHideLocalIpsWithMdns','--autoplay-policy=no-user-gesture-required']})
+ args:[...(process.argv.includes('--software-source')?['--disable-gpu']:[]),
+   '--disable-background-networking','--disable-background-timer-throttling','--disable-renderer-backgrounding',
+   '--disable-backgrounding-occluded-windows','--disable-features=WebRtcHideLocalIpsWithMdns','--autoplay-policy=no-user-gesture-required']})
  const page=await browser.newPage()
  await page.setContent('<canvas width="1280" height="720"></canvas>')
  const volumeTest=process.argv.includes('--volume-test')
@@ -50,9 +52,33 @@ const phases=[]
    await page.evaluate(async a=>pc.setRemoteDescription(a),a)
    phases.push('recvonly')
  }
+ // Optional full signaling test in the parent project's local workerd runtime.
+ const worker=process.argv.includes('--worker')?
+   await (await import('../../scripts/local-invites.mjs')).startWorker({offer,answer}):null
+ if(worker&&!process.argv.includes('--short'))await worker.publish()
  const server=http.createServer(async(req,res)=>{
    try{
     let data='';for await(const chunk of req)data+=chunk
+    if(worker){
+      const body=JSON.parse(data),token=req.headers['x-device-token']
+      const issue=req.url==='/api/invite/issue',resolve=req.url==='/api/invite/resolve'
+      if(issue)await worker.publish(token)
+      if(!issue&&!resolve&&!['/api/realtime/direct','/api/realtime/guest'].includes(req.url))throw Error('wrong room')
+      const response=await worker.post(req.url,body,token,routeHeaders(req))
+      phases.push(issue?'issued':resolve?'resolved':body.action)
+      res.writeHead(response.status,{'Content-Type':'application/json'})
+      res.end(await response.text())
+      return
+    }
+    if(req.url.startsWith('/api/invite/')){
+      const {roomId,code}=JSON.parse(data),id='0123456789abcdef0123456789abcdef0123'
+      const issue=req.url==='/api/invite/issue'
+      if(issue?roomId!==id:code!=='001234')throw Error('wrong invitation')
+      phases.push(issue?'issued':'resolved')
+      res.setHeader('Content-Type','application/json')
+      res.end(JSON.stringify(issue?{code:'001234',ttlMs:600000}:{ticket:'a'.repeat(64)}))
+      return
+    }
     const {action,payload}=JSON.parse(data)
     let reply={}
     phases.push(action)
@@ -72,10 +98,25 @@ const phases=[]
     res.setHeader('Content-Type','application/json');res.end(JSON.stringify(reply))
    }catch(e){console.error(e.message);res.writeHead(400);res.end('{}')}
  })
+ function routeHeaders(req){
+   const key=req.url.endsWith('/guest')?'x-viewer-pass':'x-room-id'
+   return req.headers[key]?{[key]:req.headers[key]}:{}
+ }
  const wss=new WebSocketServer({server})
- wss.on('connection',sock=>{
+ wss.on('connection',(sock,req)=>{
+  let viewer
   sock.on('message',async raw=>{
    const m=JSON.parse(raw);phases.push(m.type)
+   if(worker){
+     const url=new URL(req.url,'http://127.0.0.1')
+     if(url.search||!['/ws/guest','/ws/direct'].includes(url.pathname))throw Error('wrong room')
+     if(m.type==='join'){
+       viewer=await worker.join('viewer',req.headers['x-device-token'],m.peerId,url.pathname.slice(4),routeHeaders(req))
+       sock.send(JSON.stringify(viewer.msg))
+       viewer.socket.addEventListener('message',e=>sock.send(e.data))
+     }else viewer.socket.send(JSON.stringify(m))
+     return
+   }
    if(m.type==='join'&&m.role==='viewer'){
      const post=o=>sock.send(JSON.stringify(o))
      post({type:'joined',role:'viewer',broadcasterId:'sender',transportMode:p2p?'p2p':'sfu',broadcastState:'live',publication:p2p?null:publication})
@@ -87,7 +128,7 @@ const phases=[]
  })
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
  const before=Date.now()
- const child=spawn(path.join(root,'ScreenShare.exe'),['--watch-test',String(server.address().port),...(light?['--eco']:[]),...process.argv.slice(3).filter(x=>['--software','--code','--cpu','--fallback','--measure','--volume-test'].includes(x))],{cwd:root,windowsHide:true,stdio:['ignore','ignore','pipe']})
+ const child=spawn(path.join(root,'ScreenShare.exe'),['--watch-test',String(server.address().port),...(light?['--eco']:[]),...process.argv.slice(3).filter(x=>['--software','--short','--code','--cpu','--fallback','--measure','--volume-test'].includes(x))],{cwd:root,windowsHide:true,stdio:['ignore','ignore','pipe']})
  child.stderr.on('data',d=>console.log(d.toString().slice(0,150)))
  const rc=await new Promise(resolve=>child.once('exit',resolve))
  const file=path.join(root,'watch.log')
@@ -100,7 +141,9 @@ const phases=[]
  const gpu=n('hw')>0&&n('gpuDraws')>0&&n('reads')===0
  const decoder=mode!=='H264'||(cpu?n('hw')===0&&n('cpu')>0:
    fallback?gpu&&n('cpu')>10:process.argv.includes('--gpu')?gpu&&n('cpu')===0:n('cpu')>0||gpu)
- const ok=(!volumeTest||n('volumeUpdates')===200)&&(!process.argv.includes('--measure')||n('seconds')>=8)&&decoder&&(!process.argv.includes('--switch')||result.includes('size=640x360'))&&rc===0&&/shown=([1-9]\d+)/.test(result)&&/audio=[1-9]\d+/.test(result)&&phases.includes('leave')&&
+ const expected=process.argv.includes('--short')?['issued','resolved','join']:['join']
+ const ok=(!volumeTest||n('volumeUpdates')===200)&&expected.every((action,index)=>phases[index]===action)&&(!process.argv.includes('--measure')||n('seconds')>=8)&&decoder&&(!process.argv.includes('--switch')||result.includes('size=640x360'))&&rc===0&&n('shown')>=100&&n('audio')>20&&phases.includes('leave')&&
    (p2p?phases.includes('answer'):phases.includes('tracks-update')&&phases.includes('tracks-close'))
+ await worker?.dispose()
  await browser.close();wss.close();server.close();process.exit(ok?0:1)
 })().catch(e=>{console.error(e.message.slice(0,200));process.exit(1)})

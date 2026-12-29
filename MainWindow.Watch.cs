@@ -198,7 +198,7 @@ public partial class MainWindow
     async Task WatchNow(){
         if(viewStop!=null||retry!=null||updating)return;
         if(RoomCode.Parse(RoomInput.Text) is not string code){
-            ShowRoomError("Cole o link do ScreenShare ou o código de 16 a 64 caracteres após o #.");return;
+            ShowRoomError("Cole o link do ScreenShare ou digite o código de 6 dígitos.");return;
         }
         RoomError.Visibility=Visibility.Collapsed;
         using var cancel=new CancellationTokenSource();
@@ -214,12 +214,17 @@ public partial class MainWindow
         Sync();
         CompositionTarget.Rendering+=RenderVideo;
         try{
+            string? ticket=null;
+            if(RoomCode.IsShort(code)){
+                PlayerMessage("Conferindo código…");
+                ticket=await Room.ResolveInvite(code,localPort,cancel.Token);
+            }
             for(int attempt=0;attempt<4;attempt++){
                 try{
                     cancel.Token.ThrowIfCancellationRequested();
                     PlayerMessage(attempt==0?"Entrando na sala…":$"Reconectando… tentativa {attempt} de 3");
                     if(attempt>0)await Task.Delay(1000<<(attempt-1),cancel.Token);
-                    await using var room=new Room(Profile.All[0],code,false,viewer:true,testPort:localPort){
+                    await using var room=new Room(Profile.All[0],code,false,viewer:true,testPort:localPort,ticket:ticket){
                         ForceCpu=softwareOnly||cpuDecode,Quality=WatchQuality.SelectedIndex,Volume=Volume.Value/100,Message=PlayerMessage
                     };
                     watching=room;
@@ -264,6 +269,10 @@ public partial class MainWindow
         forceSoftware=args.Contains("--software");
         Volume.Value=0;
         if(args.Contains("--code"))RoomInput.Text="0123456789abcdef0123456789abcdef0123";
+        if(args.Contains("--short")){
+            var invite=await Room.IssueInvite("0123456789abcdef0123456789abcdef0123",localPort,CancellationToken.None);
+            RoomInput.Text=invite.Code.Insert(3," ");
+        }
         var session=WatchNow();
         int hw=0,cpu=0,draws=0,reads=0,frames=0,audio=0,width=0,height=0,shown=0;
         bool changed=false;

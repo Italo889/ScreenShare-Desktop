@@ -24,7 +24,9 @@ Quando a inicialização por textura falha ou há três qualidades, a compatibil
 
 ## Assistir no Windows
 
-Selecione **Assistir**, cole o link do ScreenShare ou só o código após o `#` e clique em **Entrar na sala**. O código original tem de 16 a 64 caracteres e diferencia letras maiúsculas e minúsculas. O programa só aceita links HTTPS de `screensharep2p.netlify.app`. Ele extrai o código localmente e se conecta ao serviço de sinalização já usado pelo transmissor.
+Selecione **Assistir**, digite os seis dígitos do convite ou cole o link completo e clique em **Entrar na sala**. Preserve os zeros à esquerda. O número aceita formatos como `001234` e `001 234`. O app também aceita o identificador original após o `#`, de 16 a 64 caracteres, com distinção entre maiúsculas e minúsculas. Os links devem ser HTTPS de `screensharep2p.netlify.app`.
+
+Para usar o código de seis dígitos, os dois PCs precisam da beta 6 ou posterior. O número só funciona no app e deixa de valer se o transmissor reiniciar a transmissão. Se o número estiver indisponível, use o link completo. O vencimento do número não desconecta quem já está assistindo.
 
 - Use o controle de volume ou o botão de som. Dê dois cliques no vídeo ou use **F11** para alternar a tela cheia. **Esc** sai da tela cheia. **Sair** desconecta apenas o espectador.
 - A seleção de qualidade aparece quando a sala publica várias camadas no SFU. Em P2P ou com uma camada só, o player apresenta a qualidade original.
@@ -38,7 +40,7 @@ Selecione **Assistir**, cole o link do ScreenShare ou só o código após o `#` 
 1. Abra o jogo em modo janela ou sem bordas. Evite minimizar a janela capturada.
 2. Clique em **Atualizar lista** e escolha a janela exata. A opção de áudio inclui o aplicativo e seus subprocessos. O microfone fica fora da captura.
 3. Comece com **Testar neste PC**. O teste de dez segundos usa a janela escolhida e não cria uma sala. Se o PC estiver sobrecarregado, reduza o perfil.
-4. Clique em **Iniciar transmissão**. Use **Copiar link** antes ou durante a transmissão, inclusive ao reconectar. Qualquer pessoa com o link poderá assistir. A transmissão usa a cota do serviço. Não há fallback P2P nesta beta.
+4. Clique em **Iniciar transmissão**. Use **Copiar link** ou, ao vivo, **Código da sala** para criar um convite de seis dígitos válido por até dez minutos. Clique no número para copiá-lo. O contador indica o tempo restante. Quem entrar pelo número recebe uma permissão de espectador para a transmissão atual, sem receber o link de 24 horas. Compartilhe convites só com pessoas de confiança. A transmissão usa a cota do serviço. Não há fallback P2P nesta beta.
 5. **Parar** encerra a captura. A captura continua se o título mudar após a conexão à mesma janela. Fechar ou minimizar a janela encerra a captura. Se duas janelas tiverem o mesmo título, diferencie-as antes de começar. Em falhas transitórias de rede, o aplicativo tenta reabrir a mesma sala até três vezes, após 1, 2 e 4 segundos. O espectador pode precisar reabrir o link.
 
 | Perfil | Teto do vídeo |
@@ -50,7 +52,7 @@ Selecione **Assistir**, cole o link do ScreenShare ou só o código após o `#` 
 
 Os limites da tabela são da camada principal. **Qualidade no navegador** habilita o envio simultâneo de mais duas resoluções para o seletor do site, com custo adicional de até 3,2 Mbps em 1080p ou 1,7 Mbps em 720p. Os perfis de 1080p oferecem 1080p, 720p e 360p. Os de 720p oferecem 720p, 480p e 240p. O teste local inclui as camadas selecionadas, sem medir a rede. A troca no site requer negociação de simulcast com o SFU.
 
-**Copiar link** reserva o endereço da sala. O app o reutiliza por até 24 horas desde a criação, inclusive depois de reiniciar, na mesma pasta do EXE. **Novo link** troca o endereço das próximas transmissões. Expirar não interrompe uma transmissão em curso. O endereço fica em `.local/room.json`. Não compartilhe a pasta `.local`.
+**Copiar link** reserva o endereço da sala. O app o reutiliza por até 24 horas desde a criação, inclusive depois de reiniciar, na mesma pasta do EXE. **Novo link** troca o endereço das próximas transmissões. Expirar não interrompe uma transmissão em curso. O endereço fica em `.local/room.json`. Nos links novos, o serviço verifica a identidade local de quem transmite desde a primeira entrada. Nos antigos, a vinculação ocorre quando o transmissor entra após a atualização do servidor. Se mudar de PC ou perder a identidade local, use **Novo link**. Não compartilhe a pasta `.local`.
 
 Reserve margem de upload para áudio, controle e retransmissões. Ao entrar o primeiro espectador, o teto inicial da camada principal em 1080p é de 6,4 Mbps por 1,8 s. Depois desse período, o teto sobe gradualmente conforme o perfil e a banda estimada. Os números da janela são do transmissor. O desempenho no jogo e no aparelho do espectador pode variar.
 

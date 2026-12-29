@@ -51,7 +51,11 @@ if(args[0]=="--room-code"){
         "https://screensharep2p.netlify.app:9999/#"+code,site+"#"+code+"?bad",site+"#"+code+"/other",
         "http://screensharep2p.netlify.app/#"+code,"https://other.test/#"+code})
         if(RoomCode.Parse(bad)!=null)throw new Exception("Invalid invitation accepted");
-    Console.WriteLine("PASS 16 valid and invalid invitation checks");
+    foreach(var input in new[]{"001234","001 234","#001234"," 001-234 "})
+        if(RoomCode.Parse(input)!="001234"||RoomCode.Valid("001234"))throw new Exception("Short code mismatch");
+    foreach(var input in new[]{"12345","1234567","123a56","１２３４５６","12 3456",site+"#123456"})
+        if(RoomCode.Parse(input)!=null)throw new Exception("Invalid short code accepted");
+    Console.WriteLine("PASS 26 valid and invalid invitation checks");
     return;
 }
 if(args[0]=="--profiles"){
@@ -90,7 +94,18 @@ if(args[0]=="--links"){
     var rotated=RoomLink.Get(folder,start.AddHours(25),true);
     var reopened=RoomLink.Get(folder,start.AddHours(26));
     if(first!=next || expired.Id==first.Id || expired.Id==rotated.Id || rotated!=reopened ||
-        rotated.Expires!=start.AddHours(49) || rotated.Id.Length!=36)throw new Exception("Room lifetime failed");
+        rotated.Expires!=start.AddHours(49) || rotated.Id.Length!=60 || RoomCode.Parse(rotated.Id)!=rotated.Id)
+        throw new Exception("Room lifetime failed");
+    var legacy=new RoomLink(new string('A',36),start);
+    File.WriteAllText(Path.Combine(folder,"room.json"),System.Text.Json.JsonSerializer.Serialize(legacy));
+    if(RoomLink.Get(folder,start.AddHours(23))!=legacy)throw new Exception("Lost previous link");
+    var device=new string('C',64);
+    File.WriteAllText(Path.Combine(folder,"device"),device);
+    var upgraded=RoomLink.Get(folder,start.AddHours(24));
+    if(!upgraded.Id.StartsWith("ss6_"))throw new Exception("Missing device binding");
+    Console.WriteLine("Fixture "+upgraded.Id);
+    File.WriteAllText(Path.Combine(folder,"device"),new string('D',64));
+    if(RoomLink.Get(folder,start.AddHours(25))==upgraded)throw new Exception("Wrong publisher");
     File.WriteAllText(Path.Combine(folder,"room.json"),"{");
     if(RoomLink.Get(folder,start.AddHours(27)).Id==rotated.Id)throw new Exception("Invalid data reused");
     Console.WriteLine("PASS persist, expiry, rotation, reopen, corrupt file");
