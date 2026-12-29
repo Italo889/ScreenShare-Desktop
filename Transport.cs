@@ -11,15 +11,20 @@ static class Transport
     const string Lib="ScreenShareTransport";
     public static nint Picture,Sound;
     [StructLayout(LayoutKind.Sequential)]
-    internal struct Config { public int Width,Height,Fps,Cap; }
+    internal struct Config { public int Width,Height,Fps,Cap,Multi,Backend; }
     internal delegate void Notify([MarshalAs(UnmanagedType.LPUTF8Str)] string message);
     [DllImport(Lib,CharSet=CharSet.Unicode,ExactSpelling=true)]
     static extern int Run(string dir,Config cfg,Notify cb,int local);
     [DllImport(Lib,ExactSpelling=true)]
     internal static extern void Answer([MarshalAs(UnmanagedType.LPUTF8Str)] string sdp);
+    [DllImport(Lib)] internal static extern int AdapterVendor();
+    [DllImport(Lib,CharSet=CharSet.Unicode,ExactSpelling=true)]
+    internal static extern int TryTexture(string dir,[MarshalAs(UnmanagedType.LPUTF8Str)] string id,
+        nint settings,int width,int height,int rate,int cap,int backend);
+    [DllImport(Lib)] internal static extern void CloseTexture();
     [DllImport(Lib)] internal static extern void Viewer();
     [DllImport(Lib)] internal static extern void Stop();
-    [DllImport(Lib)] internal static extern int Stats(out long bytes);
+    [DllImport(Lib)] internal static extern int Stats(out long bytes,out int high,out int medium,out int low);
     internal static readonly Channel<string> Events=Channel.CreateUnbounded<string>();
     static readonly Notify notify=s=>Events.Writer.TryWrite(s);
     public static void Load()
@@ -28,7 +33,7 @@ static class Transport
         var app=Assembly.GetExecutingAssembly();
         using var source=app.GetManifestResourceStream("Transport.dll")!;
         var hash=SHA256.HashData(source);source.Position=0;
-        var folder=Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory,".local")).FullName;
+        var folder=Directory.CreateDirectory(Path.Combine(EngineHost.Root,".local")).FullName;
         var path=Path.Combine(folder,"rtc-"+Convert.ToHexString(hash)+".dll");
         if(!File.Exists(path)){
             var tmp=Path.Combine(folder,Path.GetRandomFileName());
@@ -44,7 +49,7 @@ static class Transport
             Lib=>dll,"obs.dll"=>CaptureBundle.Obs,_=>0
         });
     }
-    public static Task<int> Start(Profile p,bool local)=>
+    public static Task<int> Start(Profile p,bool local,bool multi,int backend)=>
         Task.Factory.StartNew(()=>Run(Engine.Bin,new Config {Width=(int)p.Width,Height=(int)p.Height,
-            Fps=(int)p.Fps,Cap=p.Kbps*1000},notify,local?1:0),TaskCreationOptions.LongRunning);
+            Fps=(int)p.Fps,Cap=p.Kbps*1000,Multi=multi?1:0,Backend=backend},notify,local?1:0),TaskCreationOptions.LongRunning);
 }

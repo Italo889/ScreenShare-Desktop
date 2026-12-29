@@ -1,23 +1,33 @@
 <Window x:Class="ScreenShare.MainWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="ScreenShare P2P  ·  Transmissor" Width="658" Height="690" MinWidth="570" MinHeight="490"
- WindowStartupLocation="CenterScreen" Background="#0C0C10" Foreground="#F5F3FA"
- FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
+ Title="ScreenShare P2P  ·  Transmissor" Icon="Assets/ScreenShare.ico"
+ Width="1152" Height="790" MinWidth="494" MinHeight="490"
+ WindowStartupLocation="CenterScreen" Background="#0E0E15" Foreground="#F5F3FA"
+ FontFamily="Segoe UI" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" FontSize="14" UseLayoutRounding="True">
  <Window.Resources>
+   <SolidColorBrush x:Key="Muted" Color="#B4B3C6"/>
+   <SolidColorBrush x:Key="Lavender" Color="#B8A2FF"/>
+   <LinearGradientBrush x:Key="Primary" StartPoint="0,0" EndPoint="1,0.8">
+    <GradientStop Color="#8453EF" Offset="0"/><GradientStop Color="#6839D9" Offset="1"/>
+   </LinearGradientBrush>
    <Style TargetType="Button">
+    <Setter Property="BorderBrush" Value="#383746"/>
     <Setter Property="Background" Value="#24242F"/><Setter Property="Foreground" Value="#F5F3FA"/>
-    <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="16,9"/>
+    <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="12,6"/>
     <Setter Property="Cursor" Value="Hand"/><Setter Property="Height" Value="42"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-      <Border x:Name="Frame" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="8" BorderBrush="Transparent" BorderThickness="1">
-        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      <Border x:Name="Frame" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="8" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+         <TextBlock FontFamily="Segoe MDL2 Assets" FontWeight="Normal" Text="{TemplateBinding Tag}" Margin="0,1,9,0" FontSize="16" VerticalAlignment="Center"/>
+         <ContentPresenter VerticalAlignment="Center"/>
+        </StackPanel>
       </Border>
       <ControlTemplate.Triggers>
         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="#C4B5FD"/></Trigger>
         <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="White"/></Trigger>
         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Frame" Property="Opacity" Value=".75"/></Trigger>
-        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value=".48"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value=".62"/></Trigger>
       </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
    </Style>
@@ -38,8 +48,8 @@
     <Setter Property="MaxDropDownHeight" Value="280"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
       <Grid>
-       <Border Background="#17171E" CornerRadius="8" BorderBrush="#393743" BorderThickness="1" x:Name="Outline"/>
-       <ContentPresenter Margin="13,0,32,0" VerticalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}"
+       <Border Background="#11111A" CornerRadius="8" BorderBrush="#393743" BorderThickness="1" x:Name="Outline"/>
+       <ContentPresenter Margin="40,0,36,0" VerticalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}"
           ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ClipToBounds="True" />
        <Path HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0" Stroke="#C4B5FD" StrokeThickness="1.6" Data="M0 0 L5 5 L10 0"/>
        <ToggleButton Focusable="False" ClickMode="Press" Cursor="Hand"
@@ -61,61 +71,261 @@
     </ControlTemplate></Setter.Value></Setter>
    </Style>
    <Style TargetType="TextBlock" x:Key="Note">
-     <Setter Property="Foreground" Value="#B6B1C2"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="FontSize" Value="13"/>
+    <Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="FontSize" Value="13"/>
    </Style>
- </Window.Resources>
- <ScrollViewer Background="#0C0C10" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-  <StackPanel Margin="32,24,32,25">
-    <DockPanel>
-      <Button x:Name="Update" DockPanel.Dock="Right" Height="36" Content="Buscar atualizações" Click="UpdateClick"/>
-      <TextBlock x:Name="VersionLabel" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="#C9B7FF" FontSize="13" Margin="8,0,12,0"/>
-      <Border Background="#7040D6" Width="34" Height="34" CornerRadius="10" Margin="0,0,10,0">
-        <Path Stroke="White" StrokeThickness="1.8" Data="M1 2 H21 V16 H16 M6 16 H1 V2 M5 20 L11 13 L17 20 Z" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Border>
-      <TextBlock FontWeight="SemiBold" FontSize="20" VerticalAlignment="Center">ScreenShare <Run Foreground="#B49AFD">P2P</Run></TextBlock>
-    </DockPanel>
-    <Border Height="1" Background="#2A2932" Margin="0,19,0,19"/>
-    <StackPanel x:Name="Options">
-      <TextBlock Text="Compartilhar uma janela" FontSize="24" FontWeight="SemiBold"/>
-      <TextBlock Text="Escolha o jogo aberto, de preferência em janela sem bordas." Margin="0,4,0,14" Style="{StaticResource Note}"/>
+   <Style TargetType="TextBlock" x:Key="Label">
+    <Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="SemiBold"/>
+   </Style>
+   <Style TargetType="TextBlock" x:Key="Glyph">
+    <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="Foreground" Value="{StaticResource Lavender}"/>
+    <Setter Property="FontSize" Value="17"/><Setter Property="VerticalAlignment" Value="Center"/>
+   </Style>
+   <Style TargetType="TextBlock" x:Key="Figure">
+    <Setter Property="FontSize" Value="20"/><Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Margin" Value="0,5,0,0"/>
+   </Style>
+   <Style TargetType="Border" x:Key="Line">
+    <Setter Property="Height" Value="1"/><Setter Property="Background" Value="#30303D"/>
+   </Style>
+   <Style TargetType="ScrollBar">
+    <Setter Property="Width" Value="10"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
+     <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
+      <Track.DecreaseRepeatButton>
+       <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/>
+      </Track.DecreaseRepeatButton>
+      <Track.Thumb>
+       <Thumb MinHeight="28"><Thumb.Template><ControlTemplate TargetType="Thumb">
+        <Border CornerRadius="4" Background="#605C76" Margin="1,2"/>
+       </ControlTemplate></Thumb.Template></Thumb>
+      </Track.Thumb>
+      <Track.IncreaseRepeatButton>
+       <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/>
+      </Track.IncreaseRepeatButton>
+     </Track>
+    </ControlTemplate></Setter.Value></Setter>
+   </Style>
+   <Style TargetType="ListBoxItem">
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Foreground" Value="#F4F2FE"/>
+    <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+     <Border x:Name="Tile" BorderThickness="1" BorderBrush="#393948" Background="#20202B" CornerRadius="9" Padding="12,10" Margin="4">
       <DockPanel>
-        <Button x:Name="Refresh" DockPanel.Dock="Right" Content="Atualizar lista" Margin="10,0,0,0" Click="RefreshClick"/>
-        <Grid>
-         <ComboBox x:Name="SourceList" DisplayMemberPath="Label" AutomationProperties.Name="Janela para compartilhar" SelectionChanged="SourceChanged"/>
-         <TextBlock x:Name="Placeholder" Text="Selecione uma janela" Margin="13,0,30,0" VerticalAlignment="Center" Foreground="#B6B1C2" IsHitTestVisible="False" />
-        </Grid>
+       <Grid Width="16" Height="16" DockPanel.Dock="Right" VerticalAlignment="Center">
+        <Ellipse x:Name="Ring" Stroke="#74738A" StrokeThickness="1.4"/>
+        <Path x:Name="Check" Stroke="#1B1233" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+          Data="M4 8 L7 11 L12 5" Visibility="Hidden"/>
+       </Grid>
+       <StackPanel Orientation="Horizontal">
+        <TextBlock Text="{Binding Height, StringFormat={}{0}p}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <TextBlock x:Name="Rate" Text="{Binding Fps, StringFormat={}{0} FPS}" FontSize="12" Foreground="#BEBCCD" VerticalAlignment="Center" Margin="8,2,0,0"/>
+       </StackPanel>
       </DockPanel>
-      <CheckBox x:Name="Audio" Content="Incluir áudio do aplicativo e seus subprocessos" Foreground="#F5F3FA" VerticalContentAlignment="Center" Margin="1,14,0,18" FontSize="13"/>
-      <Grid>
-       <Grid.ColumnDefinitions><ColumnDefinition Width="1.12*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-       <StackPanel>
-        <TextBlock Text="Qualidade de saída" FontWeight="SemiBold" Margin="0,0,0,8"/>
-        <ComboBox x:Name="Modes" DisplayMemberPath="Label" AutomationProperties.Name="Qualidade" SelectionChanged="SettingsChanged"/>
-       </StackPanel>
-       <StackPanel Grid.Column="2">
-        <TextBlock Text="Encoder H.264" FontWeight="SemiBold" Margin="0,0,0,8"/>
-        <TextBlock Text="NVIDIA NVENC" Margin="0,10,0,0" FontSize="15" Foreground="#CAB6FF"/>
-       </StackPanel>
-      </Grid>
-      <TextBlock x:Name="Tip" Style="{StaticResource Note}" MinHeight="38" Margin="0,9,0,12"/>
-    </StackPanel>
-    <Border Background="#17171E" CornerRadius="10" Padding="16,14" MinHeight="82">
-     <StackPanel VerticalAlignment="Center">
-       <DockPanel>
-        <Ellipse x:Name="Dot" Width="8" Height="8" Fill="#A78BFA" Margin="0,1,9,0"/>
-        <TextBlock x:Name="State" Text="Pronto para testar" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-       </DockPanel>
-       <TextBlock x:Name="Details" Text="O teste mede a saída por 10 segundos, sem abrir uma sala." Style="{StaticResource Note}" Margin="17,5,0,0"/>
-       <Button x:Name="Copy" Content="Copiar link para assistir" Click="CopyClick" Visibility="Collapsed" Margin="17,12,0,0" HorizontalAlignment="Left"/>
-     </StackPanel>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsSelected" Value="True">
+       <Setter TargetName="Tile" Property="Background" Value="#332650"/>
+       <Setter TargetName="Tile" Property="BorderBrush" Value="#A781FF"/>
+       <Setter TargetName="Ring" Property="Fill" Value="#B396FF"/>
+       <Setter TargetName="Ring" Property="Stroke" Value="#B396FF"/>
+       <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+       <Setter TargetName="Rate" Property="Foreground" Value="#D9CCFF"/>
+      </Trigger>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="#C1A9FF"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="White"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+   </Style>
+   <ControlTemplate x:Key="Switch" TargetType="CheckBox">
+        <DockPanel Background="Transparent">
+         <Border DockPanel.Dock="Right" x:Name="Track" Width="42" Height="24" Background="#434354" CornerRadius="12" BorderThickness="1" BorderBrush="Transparent">
+          <Ellipse x:Name="Knob" Fill="White" Width="16" Height="16" Margin="3,0" HorizontalAlignment="Left"/>
+         </Border>
+         <StackPanel>
+          <TextBlock Style="{StaticResource Label}" Foreground="#F4F3FA" Text="{TemplateBinding Content}"/>
+          <TextBlock Style="{StaticResource Note}" Margin="0,4,5,0" Text="{TemplateBinding Tag}"/>
+         </StackPanel>
+        </DockPanel>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsChecked" Value="True">
+          <Setter TargetName="Track" Property="Background" Value="#8656F2"/><Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+         </Trigger>
+         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="#BFA9FF"/></Trigger>
+         <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="White"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate>
+ </Window.Resources>
+ <Grid Background="{Binding Background, RelativeSource={RelativeSource AncestorType=Window}}">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Border BorderBrush="#292933" BorderThickness="0,0,0,1" Background="#14141D" Padding="24,16">
+   <DockPanel MaxWidth="1260">
+    <Button x:Name="Update" DockPanel.Dock="Right" Height="37" Tag="&#xE895;" Content="Buscar atualizações" FontSize="13" Click="UpdateClick"/>
+    <Image x:Name="BrandMark" Width="37" Height="37" Margin="0,0,11,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+    <TextBlock FontWeight="SemiBold" FontSize="21" VerticalAlignment="Center">ScreenShare <Run Foreground="#B499FF">P2P</Run></TextBlock>
+    <Border x:Name="VersionBadge" HorizontalAlignment="Left" Margin="13,0,0,0" VerticalAlignment="Center" Background="#262433" Padding="8,4" CornerRadius="6">
+     <TextBlock x:Name="VersionLabel" Foreground="#C6BADC" FontSize="12"/>
     </Border>
-    <Grid Margin="0,18,0,14">
-     <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="1.4*"/></Grid.ColumnDefinitions>
-     <Button x:Name="Test" Content="Testar neste PC" Click="TestClick" Height="48"/>
-     <Button x:Name="Start" Grid.Column="2" Background="#7140D3" Content="Iniciar transmissão" Click="StartClick" Height="48"/>
+   </DockPanel>
+  </Border>
+  <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False" Padding="24,20">
+   <Grid x:Name="Studio" MaxWidth="1260" VerticalAlignment="Center">
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition x:Name="PanelColumn" Width="420"/></Grid.ColumnDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Grid x:Name="Monitor">
+     <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <Border CornerRadius="16" BorderThickness="1" BorderBrush="#333344" Background="#191923">
+      <Grid>
+       <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+       <Border MinHeight="252" x:Name="Stage" CornerRadius="15,15,0,0">
+        <Border CornerRadius="15,15,0,0" Padding="20">
+         <Border.Background>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+           <GradientStop Color="#480A061B" Offset="0"/><GradientStop Color="#000A061B" Offset=".26"/>
+           <GradientStop Color="#000A061B" Offset=".52"/><GradientStop Color="#9C0D0B20" Offset=".81"/><GradientStop Color="#F5090815" Offset="1"/>
+          </LinearGradientBrush>
+         </Border.Background>
+         <Grid>
+          <DockPanel VerticalAlignment="Top" LastChildFill="False">
+           <Border CornerRadius="8" Background="#CE110E21" Padding="12,7">
+            <StackPanel Orientation="Horizontal">
+             <Ellipse x:Name="Dot" Width="8" Height="8" Fill="#C5BADA" Margin="0,1,8,0"/>
+             <TextBlock x:Name="Badge" Text="Fora do ar" FontWeight="SemiBold" FontSize="13"/>
+            </StackPanel>
+           </Border>
+           <Border DockPanel.Dock="Right" CornerRadius="8" Background="#CE110E21" Padding="11,7">
+            <StackPanel Orientation="Horizontal">
+             <TextBlock Style="{StaticResource Glyph}" FontSize="14" Foreground="White" Text="&#xE823;" Margin="0,0,8,0"/>
+             <TextBlock x:Name="TimerLabel" FontFamily="Consolas" FontSize="15" VerticalAlignment="Center" Text="00:00:00"/>
+            </StackPanel>
+           </Border>
+          </DockPanel>
+          <StackPanel VerticalAlignment="Bottom" Margin="3,46,3,2">
+           <TextBlock x:Name="State" Text="Aguardando uma janela" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+           <TextBlock x:Name="Details" Text="Escolha um jogo ou aplicativo para transmitir." Foreground="#E4E0F1" FontSize="14" TextWrapping="Wrap" Margin="0,5,0,0"/>
+          </StackPanel>
+         </Grid>
+        </Border>
+       </Border>
+       <Grid Grid.Row="1" Margin="0,18,0,19">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <Border Grid.Column="0" BorderThickness="0" BorderBrush="#383846">
+         <StackPanel HorizontalAlignment="Center">
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+           <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F4;" Margin="0,0,7,0" FontSize="15"/>
+           <TextBlock Style="{StaticResource Note}" x:Name="ResolutionLabel" Text="Resolução"/>
+          </StackPanel>
+          <TextBlock x:Name="Resolution" Style="{StaticResource Figure}" HorizontalAlignment="Center"/>
+         </StackPanel>
+        </Border>
+        <Border Grid.Column="1" BorderThickness="1,0,0,0" BorderBrush="#383846">
+         <StackPanel HorizontalAlignment="Center">
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+           <TextBlock Style="{StaticResource Glyph}" Text="&#xE9D9;" Margin="0,0,7,0" FontSize="15"/>
+           <TextBlock Style="{StaticResource Note}" x:Name="FramesLabel" Text="Quadros por segundo"/>
+          </StackPanel>
+          <TextBlock x:Name="Frames" Style="{StaticResource Figure}" HorizontalAlignment="Center"/>
+         </StackPanel>
+        </Border>
+        <Border Grid.Column="2" BorderThickness="1,0,0,0" BorderBrush="#383846">
+         <StackPanel HorizontalAlignment="Center">
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+           <TextBlock Style="{StaticResource Glyph}" Text="&#xE9D2;" Margin="0,0,7,0" FontSize="15"/>
+           <TextBlock Style="{StaticResource Note}" x:Name="BitrateLabel" Text="Bitrate máximo"/>
+          </StackPanel>
+          <TextBlock x:Name="Bitrate" Style="{StaticResource Figure}" HorizontalAlignment="Center"/>
+         </StackPanel>
+        </Border>
+       </Grid>
+      </Grid>
+     </Border>
+     <Grid Grid.Row="1" Margin="0,16,0,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="1*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="1.4*"/></Grid.ColumnDefinitions>
+      <Button x:Name="Test" FontSize="15" Content="Testar neste PC" Tag="&#xE9D9;" Click="TestClick" Height="50" ToolTip="Teste local de 10 segundos, sem abrir uma sala"/>
+      <Button x:Name="Copy" Content="Copiar link" Tag="&#xE8C8;" Click="CopyClick" Visibility="Collapsed" Height="50"/>
+      <Button x:Name="Start" Grid.Column="2" Tag="&#xE768;" BorderBrush="Transparent" Background="{StaticResource Primary}" Content="Iniciar transmissão" Click="StartClick" Height="50" FontSize="15"/>
+     </Grid>
+     <DockPanel Grid.Row="2" Margin="2,14,2,0">
+      <Button x:Name="Rotate" DockPanel.Dock="Right" Height="33" Content="Novo link" FontSize="13" Tag="&#xE72C;" Padding="10,3" Click="RotateClick"/>
+      <Button x:Name="CopySaved" DockPanel.Dock="Right" Height="33" Content="Copiar link" FontSize="13" Tag="&#xE8C8;" Margin="0,0,7,0" Padding="9,3" Click="CopySavedClick"/>
+      <TextBlock Style="{StaticResource Glyph}" Text="&#xE71B;" FontSize="15" Margin="0,0,8,0"/>
+      <TextBlock Style="{StaticResource Note}" x:Name="RoomHint" VerticalAlignment="Center" Margin="0,0,8,0" Text="O mesmo link vale por 24 h."/>
+     </DockPanel>
     </Grid>
-    <TextBlock Style="{StaticResource Note}" Text="Quem tiver o link poderá assistir. Requer uma GPU NVIDIA com NVENC. A transmissão usa a cota do Cloudflare SFU."/>
-    <TextBlock Margin="0,12,0,0" FontSize="12" Foreground="#B6B1C2">GPLv3   ·   <Hyperlink Foreground="#C9B7FF" Click="LicensesClick">Código e licenças</Hyperlink></TextBlock>
-  </StackPanel>
- </ScrollViewer>
+    <Border x:Name="Panel" Grid.Column="1" Margin="22,0,0,0" CornerRadius="16" Background="#191923" BorderBrush="#333344" BorderThickness="1" Padding="23,22">
+     <Grid x:Name="Options">
+      <Grid.RowDefinitions>
+       <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+       <RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/>
+       <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,15">
+       <TextBlock Style="{StaticResource Glyph}" Text="&#xE9E9;" FontSize="20" Margin="0,2,10,0"/>
+       <TextBlock FontSize="20" FontWeight="SemiBold" Text="Configurações"/>
+      </StackPanel>
+      <StackPanel Grid.Row="2">
+      <TextBlock Style="{StaticResource Label}" Text="Janela de captura" Margin="0,0,0,9"/>
+      <DockPanel>
+       <Button x:Name="Refresh" DockPanel.Dock="Right" Width="44" Height="44" Content="&#xE72C;" FontSize="16" FontWeight="Normal" FontFamily="Segoe MDL2 Assets" Margin="9,0,0,0" Click="RefreshClick" AutomationProperties.Name="Atualizar lista" ToolTip="Atualizar lista de janelas">
+        <Button.Template><ControlTemplate TargetType="Button">
+         <Border x:Name="Box" CornerRadius="9" Background="#272734" BorderBrush="#3B3B4D" BorderThickness="1">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+         </Border>
+         <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#AA8EF9"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="White"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="Box" Property="Opacity" Value=".65"/></Trigger>
+         </ControlTemplate.Triggers>
+        </ControlTemplate></Button.Template>
+       </Button>
+       <Grid>
+        <ComboBox x:Name="SourceList" AutomationProperties.Name="Janela para compartilhar" TextSearch.TextPath="Label" SelectionChanged="SourceChanged"
+          ToolTip="{Binding SelectedItem.Label, RelativeSource={RelativeSource Self}}">
+         <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"/></DataTemplate></ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F4;" Margin="14,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False"/>
+        <TextBlock x:Name="Placeholder" Margin="40,0,33,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="#C5C3D6" IsHitTestVisible="False"/>
+       </Grid>
+      </DockPanel>
+      </StackPanel>
+      <StackPanel Grid.Row="4">
+      <CheckBox x:Name="Audio" Template="{StaticResource Switch}" Margin="0,14,0,14" Cursor="Hand"
+        Content="Áudio do aplicativo" Tag="Inclui subprocessos, sem microfone."/>
+      <Border Style="{StaticResource Line}"/>
+      </StackPanel>
+      <StackPanel Grid.Row="6">
+      <TextBlock Text="Qualidade de vídeo" Style="{StaticResource Label}" Margin="0,13,0,9"/>
+      <ListBox x:Name="Modes" BorderThickness="0" Margin="-4" Padding="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+        ScrollViewer.VerticalScrollBarVisibility="Disabled" SelectionChanged="SettingsChanged" AutomationProperties.Name="Qualidade de vídeo">
+       <ListBox.Template><ControlTemplate TargetType="ListBox"><ItemsPresenter/></ControlTemplate></ListBox.Template>
+       <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+      </ListBox>
+      <CheckBox x:Name="Layers" Template="{StaticResource Switch}" Margin="0,14,0,0" Cursor="Hand"
+        Content="Qualidade no navegador" Tag="Permite escolher entre três qualidades." Click="LayersChanged"/>
+      <DockPanel Margin="0,11,0,12" MinHeight="36">
+       <TextBlock Style="{StaticResource Glyph}" Text="&#xE946;" VerticalAlignment="Top" FontSize="14" Margin="0,3,8,0"/>
+       <TextBlock x:Name="Tip" Style="{StaticResource Note}"/>
+      </DockPanel>
+      </StackPanel>
+      <StackPanel Grid.Row="8">
+      <Border Style="{StaticResource Line}"/>
+      <DockPanel Margin="0,13,0,0">
+       <TextBlock DockPanel.Dock="Right" Foreground="#E1D7FF" FontWeight="SemiBold" x:Name="EncoderLabel" Text="Automático · H.264"/>
+       <TextBlock Style="{StaticResource Note}" Text="Codificador" VerticalAlignment="Center"/>
+      </DockPanel>
+      </StackPanel>
+     </Grid>
+    </Border>
+   </Grid>
+  </ScrollViewer>
+  <Border Grid.Row="2" BorderBrush="#282834" BorderThickness="0,1,0,0" Padding="24,15">
+   <DockPanel MaxWidth="1260">
+    <TextBlock DockPanel.Dock="Right" FontSize="12" Margin="18,0,0,0" VerticalAlignment="Center">
+     <Hyperlink Foreground="#BFA8FF" Click="LicensesClick" TextDecorations="{x:Null}">Código e licenças ↗</Hyperlink>
+    </TextBlock>
+    <TextBlock Style="{StaticResource Glyph}" Text="&#xE72E;" FontSize="14" Margin="0,0,8,0" Foreground="#ACAABD"/>
+    <TextBlock Style="{StaticResource Note}" FontSize="12" Text="Qualquer pessoa com o link pode assistir. A transmissão usa a cota do Cloudflare SFU."/>
+   </DockPanel>
+  </Border>
+ </Grid>
 </Window>

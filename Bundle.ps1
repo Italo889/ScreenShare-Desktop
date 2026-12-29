@@ -35,14 +35,17 @@ function Add-ObsFile([string]$name){
     Write-BundleEntry $name $entry.Open()
 }
 try {
-    foreach($dll in @('obs','libobs-d3d11','libobs-winrt','avcodec-61','avformat-61','avutil-59',
+    foreach($dll in @('obs','libobs-d3d11','libobs-winrt','avdevice-61','avfilter-10','avcodec-61','avformat-61','avutil-59',
          'swresample-5','swscale-8','libx264-164','libcurl','librist','srt','zlib','w32-pthreads')){
         Add-ObsFile "bin/64bit/$dll.dll"
     }
     foreach($dll in @('msvcp140','vcruntime140','vcruntime140_1')){
         Write-BundleEntry "bin/64bit/$dll.dll" ([IO.File]::OpenRead("$CrtDir/$dll.dll"))
     }
-    foreach($plugin in @('win-capture','win-wasapi','image-source')){
+    foreach($helper in @('obs-nvenc-test','obs-amf-test','obs-qsv-test')){
+        Add-ObsFile "bin/64bit/$helper.exe"
+    }
+    foreach($plugin in @('win-capture','win-wasapi','image-source','obs-nvenc','obs-ffmpeg','obs-qsv11')){
         Add-ObsFile "obs-plugins/64bit/$plugin.dll"
         Add-ObsFile "data/obs-plugins/$plugin/locale/en-US.ini"
     }

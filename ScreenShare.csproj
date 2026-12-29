@@ -7,9 +7,10 @@
     <PlatformTarget>x64</PlatformTarget>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.1.0-beta.2</Version>
-    <FileVersion>0.1.0.2</FileVersion>
-    <AssemblyVersion>0.1.0.2</AssemblyVersion>
+    <Version>0.1.0-beta.3</Version>
+    <FileVersion>0.1.0.3</FileVersion>
+    <AssemblyVersion>0.1.0.3</AssemblyVersion>
+    <ApplicationIcon>Assets\ScreenShare.ico</ApplicationIcon>
     <Product>ScreenShare Desktop</Product>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <PublishSingleFile>true</PublishSingleFile>
@@ -20,6 +21,7 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);.work/**;dist/**;tests/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="Assets\ScreenShare.ico"/>
     <EmbeddedResource Include=".work/capture.zip" LogicalName="capture.zip"/>
     <EmbeddedResource Include=".work/Transport.dll" LogicalName="Transport.dll" />
     <EmbeddedResource Include="WEBRTC-NOTICE.txt" LogicalName="WEBRTC-NOTICE.txt" />

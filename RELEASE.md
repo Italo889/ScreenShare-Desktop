@@ -1,14 +1,29 @@
-## ScreenShare Desktop 0.1.0 beta 2
+## ScreenShare Desktop 0.1.0 beta 3 · 29/12/2026
 
-Baixe apenas **ScreenShare.exe** e abra em uma pasta com permissão de gravação. O aplicativo prepara os componentes automaticamente na primeira utilização. Não é preciso instalar OBS, .NET ou Visual C++. Quem usa a beta 1 pode clicar em **Buscar atualizações** com a transmissão parada. O arquivo `.sig` serve para o atualizador.
+Já usa o app? Pare a transmissão, clique em **Buscar atualizações** e confirme. O app verifica a assinatura e reinicia. A cópia anterior fica em `.bak`.
 
-**Requisitos** — Windows 10 ou 11 x64 e NVIDIA com NVENC H.264 e driver compatível. Para áudio por aplicativo, prefira Windows 11. [Consulte as instruções](https://github.com/Italo889/ScreenShare-Desktop/blob/v0.1.0-beta.2/README.md).
+Para o primeiro uso, baixe apenas **ScreenShare.exe** e salve em uma pasta com permissão de gravação. O arquivo `.sig` é usado pelo atualizador. O EXE já inclui os componentes necessários do OBS, .NET e Visual C++.
 
-- Captura de janela e áudio opcional do aplicativo.
-- Perfis de 720p30 até 1080p60, com bitrate adaptativo.
-- Teste local, link para o espectador e tentativas automáticas de reconexão.
-- Atualizações pelo botão **Buscar atualizações**, com verificação de assinatura.
+### Novidades
 
-Esta é uma beta. Janelas em tela cheia exclusiva, mudanças de título, GPU saturada ou uma rede instável podem interromper a imagem. Esta versão não oferece encoder AMD ou Intel. Áudio em jogos reais e reconexão ponta a ponta ainda precisam de validação. O executável não possui assinatura Authenticode. A transmissão utiliza a cota do Cloudflare SFU.
+- Nova interface com ícone próprio, painel de configuração e indicadores de resolução, FPS e bitrate.
+- O link da sala pode ser reutilizado por até 24 horas na mesma pasta do app. **Novo link** gera outro endereço para as próximas transmissões.
+- A opção **Qualidade no navegador** envia três resoluções para o espectador escolher. Ela começa desligada e usa mais upload e processamento.
+- Em uma camada, o app tenta codificar o vídeo diretamente na GPU com NVIDIA NVENC, AMD AMF ou Intel Quick Sync. Se necessário, tenta o modo de compatibilidade e pode usar x264 na CPU.
+- O perfil inicial considera memória, processador e memória de vídeo. Todos os perfis de 720p30 a 1080p60 continuam disponíveis.
 
-O código do transmissor está sob GPLv3 no arquivo de fontes desta versão. [Componentes de terceiros, licenças, fontes correspondentes e instruções de compilação](https://github.com/Italo889/ScreenShare-Desktop/blob/v0.1.0-beta.2/COMPONENTS.md).
+### Correções
+
+- O app reconhece a mesma janela quando o título muda entre a seleção e o início do teste. Continua verificando a identidade da janela e do processo.
+- O motor aguarda a liberação das fontes de captura antes de encerrar o OBS.
+- O cabeçalho mostra somente a versão do aplicativo.
+
+### Limites desta beta
+
+A GPU direta funciona com uma camada. As três resoluções usam o modo de compatibilidade. Em PCs modestos, comece com **720p30** e mantenha **Qualidade no navegador** desligada. AMD, Intel e a troca de qualidade no site ainda precisam de validação em uso real.
+
+Requer Windows 10 ou 11 x64 com Direct3D 11 e driver de vídeo compatível. Para áudio por aplicativo, prefira Windows 11. A transmissão usa a cota do Cloudflare SFU. O executável não possui assinatura Authenticode do Windows.
+
+Ao enviar feedback, informe o modelo da GPU, a resolução, o FPS mostrado no teste e se a opção **Qualidade no navegador** estava ligada. Não compartilhe o link da sala nem a pasta `.local`.
+
+[Histórico de mudanças](https://github.com/Italo889/ScreenShare-Desktop/blob/v0.1.0-beta.3/CHANGELOG.md) · [Instruções](https://github.com/Italo889/ScreenShare-Desktop/blob/v0.1.0-beta.3/README.md) · [Código GPLv3 e componentes de terceiros](https://github.com/Italo889/ScreenShare-Desktop/blob/v0.1.0-beta.3/COMPONENTS.md)

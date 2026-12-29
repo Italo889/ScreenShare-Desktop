@@ -26,27 +26,30 @@ internal static class CaptureBundle
             ?? throw new Notice("O pacote de captura está ausente. Baixe o EXE novamente.");
         var id=Convert.ToHexString(SHA256.HashData(data));
         data.Position=0;
-        var folder=Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory,".local","capture-"+id)).FullName;
+        var folder=Directory.CreateDirectory(Path.Combine(EngineHost.Root,".local","capture-"+id)).FullName;
         using var zip=new ZipArchive(data,ZipArchiveMode.Read);
+        if(EngineHost.Inside)EngineHost.CheckHost(new DirectoryInfo(AppContext.BaseDirectory));
         var expected=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(var e in zip.Entries){
             var path=Path.GetFullPath(Path.Combine(folder,e.FullName));
             if(!path.StartsWith(folder+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)||!expected.Add(path))
                 throw new Notice("Pacote de captura inválido.");
+            if(EngineHost.Inside && EngineHost.IsProbe(Path.GetFileName(path)))
+                path=Path.Combine(AppContext.BaseDirectory,Path.GetFileName(path));
             var dir=Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            for(var parent=dir;parent!=null&&!parent.FullName.Equals(AppContext.BaseDirectory.TrimEnd('\\'),StringComparison.OrdinalIgnoreCase);parent=parent.Parent)
+            for(var parent=dir;parent!=null&&!parent.FullName.Equals(EngineHost.Root.TrimEnd('\\'),StringComparison.OrdinalIgnoreCase);parent=parent.Parent)
                 if((parent.Attributes&FileAttributes.ReparsePoint)!=0)throw new Notice("Escolha uma pasta local sem redirecionamentos.");
             using var original=e.Open();
             var hash=SHA256.HashData(original);
             if(!Valid(path,hash)){
-                var tmp=Path.Combine(dir.FullName,Path.GetRandomFileName());
+                var tmp=Path.Combine(folder,Path.GetRandomFileName());
                 using(var source=e.Open())
                 using(var output=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write))source.CopyTo(output);
                 try{File.Move(tmp,path,true);}
                 catch(IOException)when(Valid(path,hash)){File.Delete(tmp);}
                 if(!Valid(path,hash))throw new Notice("Falha ao verificar o pacote de captura.");
             }
-            if(path.EndsWith(".dll",StringComparison.OrdinalIgnoreCase)){
+            if(path.EndsWith(".dll",StringComparison.OrdinalIgnoreCase)||path.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)){
                 var file=File.OpenRead(path);
                 if(!SHA256.HashData(file).AsSpan().SequenceEqual(hash))throw new Notice("Biblioteca alterada.");
                 Locks.Add(file);
@@ -56,7 +59,7 @@ internal static class CaptureBundle
         string bin=Path.Combine(folder,"bin","64bit");
         string plugins=Path.Combine(folder,"obs-plugins","64bit");
         foreach(string directory in new[]{bin,plugins}){
-            if(Directory.EnumerateFiles(directory,"*.dll").Any(file=>!expected.Contains(file)))
+            if(Directory.EnumerateFiles(directory).Any(file=>!expected.Contains(file)))
                 throw new Notice("Biblioteca inesperada na pasta de captura. Use uma pasta nova.");
         }
         if(!SetDefaultDllDirectories(UserDirs|System32)||AddDllDirectory(bin)==0||AddDllDirectory(plugins)==0)

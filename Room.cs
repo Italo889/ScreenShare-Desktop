@@ -21,6 +21,7 @@ sealed class Room : IAsyncDisposable
     readonly string api;
     readonly Uri ws;
     readonly Profile profile;
+    readonly bool simulcast;
     readonly HashSet<string> viewers=[];
     volatile int count;
     public int Viewers=>count;
@@ -28,20 +29,21 @@ sealed class Room : IAsyncDisposable
     record Track(string kind,string mid,string trackName);
     Track[] tracks=[];
     Task? reader;
-    public string Link=>"https://screensharep2p.netlify.app/#"+room;
+    public static string LinkFor(string id)=>"https://screensharep2p.netlify.app/#"+id;
+    public string Link=>LinkFor(room);
 
     static string Device()
     {
-        var dir=Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory,".local"));
+        var dir=Directory.CreateDirectory(Path.Combine(EngineHost.Root,".local"));
         var path=Path.Combine(dir.FullName,"device");
         if(!File.Exists(path)) File.WriteAllText(path,Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
         string value=File.ReadAllText(path);
         if(value.Length!=64 || !value.All(char.IsAsciiHexDigit)) throw new Notice("Identidade local indisponível.");
         return value;
     }
-    public Room(Profile profile,string roomId)
+    public Room(Profile profile,string roomId,bool simulcast)
     {
-        this.profile=profile;
+        this.profile=profile;this.simulcast=simulcast;
         if(roomId.Length!=36||!roomId.All(char.IsAsciiHexDigit))throw new Notice("Sala inválida.");
         room=roomId;
         var device=Device();
@@ -129,10 +131,12 @@ sealed class Room : IAsyncDisposable
         if(description.GetProperty("type").GetString()!="answer" ||
            description.GetProperty("sdp").GetString() is not string answer || !answer.StartsWith("v=0"))
             throw new Notice("Resposta de mídia inválida.");
+        if(simulcast && !answer.Contains("a=simulcast:recv",StringComparison.Ordinal))
+            throw new Notice("O servidor não aceitou as camadas. Desative a escolha de qualidade e tente de novo.");
         return answer;
     }
     public Task Publish(CancellationToken ct) => Send(new {type="sfu-published",publication=new {
-        sessionId,simulcast=false, source=new {width=profile.Width,height=profile.Height,frameRate=profile.Fps},
+        sessionId,simulcast, source=new {width=profile.Width,height=profile.Height,frameRate=profile.Fps},
         tracks=tracks.Select(t=>new {t.kind,t.trackName})
     }},ct);
     public async ValueTask DisposeAsync()

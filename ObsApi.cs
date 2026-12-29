@@ -26,6 +26,13 @@ internal static class ObsApi
     [DllImport("obs.dll")]
     internal static extern void obs_shutdown();
     [DllImport("obs.dll")] [return: MarshalAs(UnmanagedType.I1)]
+    internal static extern bool obs_wait_for_destroy_queue();
+    [DllImport("obs.dll")] internal static extern nint obs_source_get_weak_source(nint source);
+    [DllImport("obs.dll")] internal static extern void obs_weak_source_release(nint weak);
+    [DllImport("obs.dll")] [return: MarshalAs(UnmanagedType.I1)]
+    internal static extern bool obs_weak_source_expired(nint weak);
+    [DllImport("obs.dll")] internal static extern void obs_source_remove(nint source);
+    [DllImport("obs.dll")] [return: MarshalAs(UnmanagedType.I1)]
     internal static extern bool obs_reset_audio(ref Audio a0);
     [DllImport("obs.dll")]
     internal static extern int obs_reset_video(ref Video a0);
@@ -61,6 +68,8 @@ internal static class ObsApi
     internal static extern nint obs_scene_get_source(nint a0);
     [DllImport("obs.dll")]
     internal static extern nint obs_scene_add(nint a0, nint a1);
+    [DllImport("obs.dll")]
+    internal static extern void obs_sceneitem_set_scale_filter(nint item,int filter);
     [DllImport("obs.dll")]
     internal static extern void obs_sceneitem_set_bounds_type(nint a0, int a1);
     [DllImport("obs.dll")]

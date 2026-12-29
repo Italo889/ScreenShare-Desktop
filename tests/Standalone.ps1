@@ -1,4 +1,5 @@
 # Local test. Only captures the app's own test window and never creates a room.
+param([string]$Binary='dist/ScreenShare.exe')
 $ErrorActionPreference = 'Stop'
 $previousPath = $env:PATH
 $previousBundle = $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR
@@ -6,7 +7,7 @@ Push-Location "$PSScriptRoot/.."
 try {
     $dir=(New-Item -ItemType Directory -Path (Join-Path $PWD ('.work/Pasta isolada '+[guid]::NewGuid().ToString('N').Substring(0,8)))).FullName
     $exe=Join-Path $dir 'ScreenShare.exe'
-    Copy-Item dist/ScreenShare.exe -Destination $exe
+    Copy-Item $Binary -Destination $exe
     "Arquivos iniciais: $((Get-ChildItem $dir -Force).Name)"
     $env:DOTNET_BUNDLE_EXTRACT_BASE_DIR="$dir\runtime"
     $env:PATH="$env:SystemRoot\System32;$env:SystemRoot"
@@ -14,10 +15,10 @@ try {
     $mods=@()
     for($i=0;$i -lt 50 -and !$p.HasExited;$i++){
      Start-Sleep -Milliseconds 500
-     $child=Get-Process -Name ScreenShare -ErrorAction SilentlyContinue |Where-Object { $_.Id -ne $p.Id -and $_.Path -eq $exe } |Select-Object -First 1
+     $child=Get-Process -Name ScreenShare.Engine -ErrorAction SilentlyContinue |Where-Object { $_.Path -and $_.Path.StartsWith($dir+'\.local\engine-') } |Select-Object -First 1
      if($child){
       $mods=@($child.Modules | ForEach-Object {$_.FileName})
-      if(($mods -match 'nvEncodeAPI64.dll') -and ($mods -match 'libobs-winrt.dll')){break}
+      if(($mods -match 'avcodec-61.dll') -and ($mods -match 'libobs-winrt.dll')){break}
      }
     }
     if(!$p.WaitForExit(32000)){throw 'Timeout'}

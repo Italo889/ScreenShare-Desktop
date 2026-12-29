@@ -5,6 +5,48 @@ using ScreenShare;
 if(Updates.Parse("v0.1.0-beta.1")!=new Version(0,1,0,1)||
    Updates.Parse("v0.1.0-beta.1/extra")!=null||Updates.Parse("v0.1.0-beta.2")<=Updates.Parse("v0.1.0-beta.1"))
     throw new Exception("Version check failed");
+if(args[0]=="--profiles"){
+    const long gb=1L<<30;
+    foreach(var (ram,threads,vram,mode) in new[]{
+        (4,4,0,0),(8,8,0,0),(8,12,2,0),(16,12,0,1),(16,12,2,1),(16,8,4,1),(16,12,6,3),(32,24,12,3)
+    }){
+        if(StartupProfile.Select(gb*ram,threads,gb*vram)!=mode)throw new Exception("Unexpected profile");
+    }
+    if(StartupProfile.Select(16*gb,12,null)!=1)throw new Exception("Missing adapter");
+    Console.WriteLine($"PASS 9 profiles. Adapter memory (MiB) {StartupProfile.VideoMemory()>>20}");
+    return;
+}
+if(args[0]=="--check-selection"){
+    // Only inspect selection metadata. Do not start OBS or print any window title.
+    var source=Target.List().FirstOrDefault(t=>t.Exe.Equals(args[1],StringComparison.OrdinalIgnoreCase));
+    if(source==null){Console.WriteLine("No visible match");return;}
+    var selected=System.Text.Json.JsonSerializer.Deserialize<Target>(System.Text.Json.JsonSerializer.Serialize(source))!;
+    Console.WriteLine("Old strict match: "+(Target.List().Contains(selected)&&selected.CaptionUnchanged()));
+    try{
+        var resolved=selected.Resolve();
+        Console.WriteLine("Same HWND and process: "+resolved.SameWindow(source));
+        if(!(selected with {Title="stale"}).Resolve().SameWindow(source))throw new Exception("Window mismatch");
+        try{(selected with {Pid=0}).Resolve();throw new Exception("Unexpected PID accepted");}
+        catch(Notice){}
+        Console.WriteLine("PASS selection, caption refresh, PID mismatch");
+    }catch(Notice error){Console.WriteLine(error.Message);Environment.ExitCode=1;}
+    return;
+}
+if(args[0]=="--links"){
+    var folder=Path.Combine(AppContext.BaseDirectory,Guid.NewGuid().ToString("N"));
+    var start=DateTimeOffset.UtcNow;
+    var first=RoomLink.Get(folder,start);
+    var next=RoomLink.Get(folder,start.AddHours(24).AddTicks(-1));
+    var expired=RoomLink.Get(folder,start.AddHours(24));
+    var rotated=RoomLink.Get(folder,start.AddHours(25),true);
+    var reopened=RoomLink.Get(folder,start.AddHours(26));
+    if(first!=next || expired.Id==first.Id || expired.Id==rotated.Id || rotated!=reopened ||
+        rotated.Expires!=start.AddHours(49) || rotated.Id.Length!=36)throw new Exception("Room lifetime failed");
+    File.WriteAllText(Path.Combine(folder,"room.json"),"{");
+    if(RoomLink.Get(folder,start.AddHours(27)).Id==rotated.Id)throw new Exception("Invalid data reused");
+    Console.WriteLine("PASS persist, expiry, rotation, reopen, corrupt file");
+    return;
+}
 if(args[0]=="--live"){
     var newer=await Updates.Find()??throw new Exception("Missing release");
     Console.WriteLine("Installing in disposable test directory: "+newer.Tag);

@@ -13,6 +13,9 @@
     <Product>ScreenShare Desktop</Product>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../StartupProfile.cs" Link="StartupProfile.cs"/>
+    <Compile Include="../Windows.cs" Link="Windows.cs"/>
+    <Compile Include="../RoomLink.cs" Link="RoomLink.cs"/>
     <Compile Include="../Updates.cs" Link="Updates.cs"/>
     <Compile Include="../ReleaseKey.cs" Link="ReleaseKey.cs"/>
   </ItemGroup>
