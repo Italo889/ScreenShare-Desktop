@@ -9,6 +9,52 @@ if(StartupProfile.Fit(3,8000,false)!=1||StartupProfile.Fit(3,8000,true)!=0||
 if(Updates.Parse("v0.1.0-beta.1")!=new Version(0,1,0,1)||
    Updates.Parse("v0.1.0-beta.1/extra")!=null||Updates.Parse("v0.1.0-beta.2")<=Updates.Parse("v0.1.0-beta.1"))
     throw new Exception("Version check failed");
+if(args[0]=="--startup-update"){
+    var available=new Updates.Release("v0.1.0-beta.7",new Version(0,1,0,7),103410597);
+    int calls=0;
+    Task<Updates.Release?> Found(CancellationToken ct){
+        calls++;
+        return Task.FromResult<Updates.Release?>(available);
+    }
+    var check=new StartupUpdate();
+    await check.CheckOnce(Found);
+    await check.CheckOnce(Found);
+    if(calls!=1||check.TakeIfReady(false,false)!=null||check.TakeIfReady(true,true)!=null||
+       check.TakeIfReady(true,false)!=available||check.HasOffer)throw new Exception("Foreground gate");
+    await check.CheckOnce(Found);
+    if(calls!=1||check.TakeIfReady(true,false)!=null)throw new Exception("Repeated offer");
+    var noUpdate=new StartupUpdate();
+    await noUpdate.CheckOnce(_=>Task.FromResult<Updates.Release?>(null));
+    if(noUpdate.HasOffer)throw new Exception("Unnecessary notification");
+    foreach(var error in new Exception[]{new System.Net.Http.HttpRequestException(),new TaskCanceledException(),new System.Text.Json.JsonException()}){
+        var offline=new StartupUpdate();
+        await offline.CheckOnce(_=>Task.FromException<Updates.Release?>(error));
+        if(offline.HasOffer)throw new Exception("Failed lookup offered update");
+    }
+    var slow=new StartupUpdate();
+    var response=new TaskCompletionSource<Updates.Release?>();
+    CancellationToken pendingToken=default;
+    var lookup=slow.CheckOnce(token=>{pendingToken=token;return response.Task;});
+    await slow.CheckOnce(Found);
+    slow.Cancel();
+    response.SetResult(available);
+    await lookup;
+    if(!pendingToken.IsCancellationRequested||slow.HasOffer||calls!=1)throw new Exception("Late result");
+    var manual=new StartupUpdate();
+    await manual.CheckOnce(Found);
+    manual.Cancel();
+    if(manual.HasOffer)throw new Exception("Manual lookup duplicated notification");
+    Console.WriteLine("PASS startup lookup, focus, busy, once per launch, no newer version, errors, cancellation and manual override");
+    return;
+}
+if(args[0]=="--startup-live"){
+    var check=new StartupUpdate();
+    await check.CheckOnce(Updates.Find);
+    var offer=check.TakeIfReady(true,false);
+    if(offer==null||check.HasOffer)throw new Exception("Expected one newer release from GitHub");
+    Console.WriteLine("PASS startup offer "+offer.Tag);
+    return;
+}
 if(args[0]=="--shortcut"){
     var folder=Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory,Guid.NewGuid().ToString("N"))).FullName;
     var programs=Directory.CreateDirectory(Path.Combine(folder,"Iniciar")).FullName;

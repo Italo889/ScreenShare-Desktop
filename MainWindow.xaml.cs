@@ -15,6 +15,7 @@ public partial class MainWindow : Window
 {
     Process? child;
     bool stopping, closing, updating;
+    readonly StartupUpdate startupUpdate=new();
     CancellationTokenSource? retry;
     string? link;
     string? sessionRoomId;
@@ -144,6 +145,7 @@ public partial class MainWindow : Window
         Start.Background=retry==null?(Brush)FindResource("Primary"):Ink("#B62643");
         Start.Tag=retry==null?"\uE768":"\uE71A";
         Start.Content=stopping?"Encerrando…":retry==null?"Iniciar transmissão":testing?"Parar teste":"Parar transmissão";
+        ScheduleUpdateOffer();
     }
     void SyncInvite()
     {
@@ -200,12 +202,35 @@ public partial class MainWindow : Window
             _=>"Para jogos rápidos em Full HD, reserve mais de 11,5 Mbps de upload."
         };
     }
+    async void CheckStartupUpdate(object? sender,EventArgs args)
+    {
+        ContentRendered-=CheckStartupUpdate;
+        await startupUpdate.CheckOnce(Updates.Find);
+        ScheduleUpdateOffer();
+    }
+    void ScheduleUpdateOffer()
+    {
+        if(!startupUpdate.HasOffer||closing||Dispatcher.HasShutdownStarted)return;
+        // Recheck after focus changes and session teardown, outside the input event.
+        Dispatcher.InvokeAsync(()=>{
+            var offer=startupUpdate.TakeIfReady(
+                IsLoaded&&IsActive&&IsVisible&&!inTray&&WindowState!=WindowState.Minimized,
+                closing||updating||retry!=null||viewStop!=null);
+            if(offer!=null)ShowUpdate(offer);
+        },System.Windows.Threading.DispatcherPriority.Background);
+    }
     void UpdateClick(object sender,RoutedEventArgs args)
     {
-        if(retry!=null||viewStop!=null||updating)return;
+        startupUpdate.Cancel();
+        ShowUpdate(null);
+    }
+    void ShowUpdate(Updates.Release? offer)
+    {
+        if(closing||retry!=null||viewStop!=null||updating)return;
         updating=true;Sync();
         try{
             var dialog=new UpdateWindow{Owner=this};
+            if(offer!=null)dialog.Offer(offer);
             if(dialog.ShowDialog()==true)Close();
         }catch(Exception e){ShowStatus(new("Não foi possível atualizar.",e is Notice?e.Message:"Verifique a conexão, a pasta do aplicativo e a disponibilidade do GitHub.",Error:true));}
         finally{updating=false;Sync();}

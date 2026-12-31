@@ -9,9 +9,9 @@
     <PlatformTarget>x64</PlatformTarget>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.1.0-beta.7</Version>
-    <FileVersion>0.1.0.7</FileVersion>
-    <AssemblyVersion>0.1.0.7</AssemblyVersion>
+    <Version>0.1.0-beta.8</Version>
+    <FileVersion>0.1.0.8</FileVersion>
+    <AssemblyVersion>0.1.0.8</AssemblyVersion>
     <ApplicationIcon>Assets\ScreenShare.ico</ApplicationIcon>
     <Product>ScreenShare Desktop</Product>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

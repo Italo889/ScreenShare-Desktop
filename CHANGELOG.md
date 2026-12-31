@@ -2,6 +2,16 @@
 
 Datas de publicação no horário de Brasília.
 
+## [0.1.0 beta 8](https://github.com/Italo889/ScreenShare-Desktop/releases/tag/v0.1.0-beta.8) · 31/12/2026
+
+### Busca automática de atualizações
+
+- O ScreenShare verifica atualizações em segundo plano uma vez por abertura. Se houver uma nova versão, o aviso aguarda a janela principal estar em primeiro plano e sem teste, transmissão ou reprodução em andamento.
+- Se o app já estiver atualizado ou a consulta falhar, a busca automática fica em silêncio. Ao escolher **Agora não**, você adia o aviso até a próxima abertura.
+- **Buscar atualizações** continua disponível. A consulta manual tem prioridade e evita que o mesmo aviso apareça duas vezes. O download e a reinicialização dependem de confirmação.
+
+Na beta 7, clique em **Buscar atualizações** e depois em **Baixar e reiniciar** para receber a beta 8. A busca automática passa a funcionar depois dessa atualização.
+
 ## [0.1.0 beta 7](https://github.com/Italo889/ScreenShare-Desktop/releases/tag/v0.1.0-beta.7) · 31/12/2026
 
 ### Transmissão e desempenho

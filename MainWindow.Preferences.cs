@@ -70,6 +70,9 @@ public partial class MainWindow {
         SuggestProfile();
         RefreshPrivacy();
         StateChanged+=MinimizeToTray;
+        ContentRendered+=CheckStartupUpdate;
+        Activated+=(_,_)=>ScheduleUpdateOffer();
+        Closed+=(_,_)=>startupUpdate.Cancel();
         // Save before closing the UI, including when the updater takes over.
         Closing+=(_,args)=>{if(!args.Cancel)SavePreferences();};
         Closed+=(_,_)=>RemoveIcon();

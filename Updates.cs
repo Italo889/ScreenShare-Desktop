@@ -7,6 +7,44 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace ScreenShare;
+
+// Owned by the main window. All state changes run on its dispatcher.
+internal sealed class StartupUpdate
+{
+    bool started;
+    CancellationTokenSource? request;
+    Updates.Release? pending;
+    internal bool HasOffer=>pending!=null;
+
+    internal async Task CheckOnce(Func<CancellationToken,Task<Updates.Release?>> find){
+        if(started)return;
+        started=true;
+        using var cancel=new CancellationTokenSource();
+        request=cancel;
+        try{
+            var result=await find(cancel.Token);
+            if(!cancel.IsCancellationRequested)pending=result;
+        }catch(Exception e)when(e is HttpRequestException or OperationCanceledException or IOException
+                                 or JsonException or KeyNotFoundException or InvalidOperationException
+                                 or FormatException){
+            // The manual dialog still offers error details and a retry.
+        }finally{request=null;}
+    }
+
+    internal Updates.Release? TakeIfReady(bool foreground,bool busy){
+        if(!foreground||busy)return null;
+        var release=pending;
+        pending=null;
+        return release;
+    }
+
+    internal void Cancel(){
+        started=true;
+        pending=null;
+        request?.Cancel();
+    }
+}
+
 static class Updates
 {
     const string Repo="Italo889/ScreenShare-Desktop";
@@ -26,7 +64,7 @@ static class Updates
     internal static async Task<Release?> Find(CancellationToken cancel=default){
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancel);
         timeout.CancelAfter(15000);
-        using var doc=JsonDocument.Parse(await Http.GetByteArrayAsync($"https://api.github.com/repos/{Repo}/releases?per_page=30",timeout.Token));
+        using var doc=JsonDocument.Parse(await Http.GetByteArrayAsync($"https://api.github.com/repos/{Repo}/releases?per_page=30",timeout.Token).ConfigureAwait(false));
         Release? best=null;
         foreach(var item in doc.RootElement.EnumerateArray()){
             if(item.GetProperty("draft").GetBoolean())continue;

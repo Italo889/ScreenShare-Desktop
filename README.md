@@ -6,7 +6,7 @@ Aplicativo experimental para transmitir e assistir no Windows x64. Escolha uma j
 
 [Histórico de mudanças e datas das versões](CHANGELOG.md)
 
-## Preferências da beta 7
+## Preferências
 
 Antes de entrar ou transmitir, abra a engrenagem. Você pode escolher se o
 aplicativo vai para a bandeja ao minimizar, configurar os atalhos e exigir
@@ -105,6 +105,8 @@ Reserve margem de upload para áudio, controle e retransmissões. Ao entrar o pr
 
 ## Atualizar
 
+A partir da beta 8, ao abrir o app, o ScreenShare consulta uma vez as versões públicas do GitHub em segundo plano. Se houver uma versão mais nova, o aviso aparece quando a janela principal estiver ativa e ociosa. Se você escolher **Agora não**, o aviso automático só poderá aparecer novamente na próxima abertura. A busca automática fica em silêncio quando a versão já está atualizada ou quando a consulta falha.
+
 Saia da sala ou pare a transmissão e clique em **Buscar atualizações**. A partir da beta 7, a janela mostra a versão disponível, o tamanho do arquivo e o progresso. Clique em **Baixar e reiniciar** para continuar. Você pode cancelar o download antes da troca. Quem parte da beta 6 ainda vê o aviso da versão anterior nessa primeira atualização. A consulta acessa a API pública do GitHub deste projeto, incluindo pré-lançamentos. Ao confirmar uma versão superior, o aplicativo baixa o EXE e a assinatura, verifica versão e assinatura ECDSA P-256 com SHA-256, substitui o executável e reinicia. Mantém a versão anterior em `.bak`. Se precisar restaurá-la, feche o programa e copie o arquivo de backup para uma pasta separada com a extensão `.exe`. A pasta de preparação `.update-*` pode permanecer no disco.
 
 ## Compilar e testar
@@ -125,9 +127,9 @@ Para testar os perfis iniciais, execute `dotnet run --project tests/Check.csproj
 
 O primeiro teste usa uma cor sólida. O segundo coloca apenas o EXE em uma pasta nova dentro de `.work`, captura a janela do próprio programa com `--exercise` e confere os caminhos das bibliotecas carregadas. Ambos são locais. O parâmetro de diagnóstico `--test-sfu-color` cria uma sala real por cerca de dez segundos. Use apenas com autorização do serviço.
 
-A publicação usa o padrão `v0.1.0-beta.7` com versões de arquivo e assembly `0.1.0.7`. Para a próxima beta, incremente a revisão nos três campos do projeto. O mantenedor usa `Sign.ps1` com sua chave privada local protegida pelo Windows. A chave privada não faz parte do repositório. Um fork deve escolher a própria chave pública e o próprio repositório em `Updates.cs` antes de distribuir.
+A publicação usa o padrão `v0.1.0-beta.8` com versões de arquivo e assembly `0.1.0.8`. Para a próxima beta, incremente a revisão nos três campos do projeto. O mantenedor usa `Sign.ps1` com sua chave privada local protegida pelo Windows. A chave privada não faz parte do repositório. Um fork deve escolher a própria chave pública e o próprio repositório em `Updates.cs` antes de distribuir.
 
-Para validar os artefatos oficiais localmente, execute `dotnet run --project tests/Check.csproj -- dist/ScreenShare.exe v0.1.0-beta.7` com o EXE e o arquivo .sig lado a lado. O teste cobre assinatura, arquivo adulterado, versão divergente e formato de tag.
+Para validar os artefatos oficiais localmente, execute `dotnet run --project tests/Check.csproj -- dist/ScreenShare.exe v0.1.0-beta.8` com o EXE e o arquivo .sig lado a lado. O teste cobre assinatura, arquivo adulterado, versão divergente e formato de tag.
 
 ## Licenças
 
