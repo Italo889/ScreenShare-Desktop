@@ -6,6 +6,7 @@
  WindowStartupLocation="CenterScreen" Background="#0E0E15" Foreground="#F5F3FA"
  FontFamily="Segoe UI" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" FontSize="14" UseLayoutRounding="True">
  <Window.Resources>
+   <ImageBrush x:Key="CoopArt" ImageSource="Assets/Coop.png" Stretch="UniformToFill"/>
    <SolidColorBrush x:Key="Muted" Color="#B4B3C6"/>
    <SolidColorBrush x:Key="Lavender" Color="#B8A2FF"/>
    <LinearGradientBrush x:Key="Primary" StartPoint="0,0" EndPoint="1,0.8">
@@ -188,7 +189,7 @@
      <Border CornerRadius="16" BorderThickness="1" BorderBrush="#333344" Background="#191923">
       <Grid>
        <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-       <Border MinHeight="252" x:Name="Stage" CornerRadius="15,15,0,0">
+       <Border MinHeight="252" x:Name="Stage" CornerRadius="15,15,0,0" Background="{StaticResource CoopArt}" RenderOptions.BitmapScalingMode="HighQuality">
         <Border CornerRadius="15,15,0,0" Padding="20">
          <Border.Background>
           <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -364,7 +365,7 @@
   <ScrollViewer x:Name="WatchLobby" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,18">
    <Border MaxWidth="710" VerticalAlignment="Center" Background="#191923" BorderBrush="#373448" BorderThickness="1" CornerRadius="17">
     <StackPanel>
-     <Border x:Name="WatchArt" Height="210" CornerRadius="16,16,0,0">
+     <Border Height="270" CornerRadius="16,16,0,0" Background="{StaticResource CoopArt}" RenderOptions.BitmapScalingMode="HighQuality">
       <Border CornerRadius="16,16,0,0" Padding="26,23">
        <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#000D0A18" Offset="0.30"/><GradientStop Color="#F50E0C1A" Offset="1"/>

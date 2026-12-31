@@ -84,7 +84,6 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Stage.Background=Scenery.Create();
         if(Icon is BitmapFrame frame && frame.Decoder is { } icons)
             BrandMark.Source=icons.Frames.MaxBy(image=>image.PixelWidth);
         else BrandMark.Source=Icon;

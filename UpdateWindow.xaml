@@ -32,13 +32,17 @@
   </Style>
  </Border.Resources>
   <StackPanel>
-   <Grid Height="128" MouseLeftButtonDown="DragHeader">
-    <Border x:Name="Landscape" CornerRadius="15,15,0,0"/>
-    <Border CornerRadius="15,15,0,0">
-     <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-      <GradientStop Color="#50211A46" Offset="0"/><GradientStop Color="#00000000" Offset=".4"/>
-      <GradientStop Color="#161620" Offset="1"/>
-     </LinearGradientBrush></Border.Background>
+   <Grid Height="184" MouseLeftButtonDown="DragHeader">
+    <Border CornerRadius="15,15,0,0" RenderOptions.BitmapScalingMode="HighQuality">
+     <Border.Background>
+      <ImageBrush ImageSource="Assets/Coop.png" Stretch="UniformToFill"/>
+     </Border.Background>
+     <Border.OpacityMask>
+      <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+       <GradientStop Color="Black" Offset=".58"/>
+       <GradientStop Color="Transparent" Offset="1"/>
+      </LinearGradientBrush>
+     </Border.OpacityMask>
     </Border>
     <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16" Background="#DD171329" CornerRadius="9" Padding="7,5,10,5">
      <StackPanel Orientation="Horizontal">

@@ -32,7 +32,6 @@ public partial class MainWindow
         displayPoll.Tick+=RenderVideo;
         VideoArea.Children.Add(nativeView);
         castHint=FootHint.Text;
-        WatchArt.Background=Stage.Background;
         Eco.IsChecked=Modes.SelectedIndex<2;
         WatchQuality.ItemsSource=new[]{"Automática","Alta","Média","Econômica"};
         WatchQuality.SelectedIndex=0;

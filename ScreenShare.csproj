@@ -9,9 +9,9 @@
     <PlatformTarget>x64</PlatformTarget>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.1.0-beta.8</Version>
-    <FileVersion>0.1.0.8</FileVersion>
-    <AssemblyVersion>0.1.0.8</AssemblyVersion>
+    <Version>0.1.0-beta.9</Version>
+    <FileVersion>0.1.0.9</FileVersion>
+    <AssemblyVersion>0.1.0.9</AssemblyVersion>
     <ApplicationIcon>Assets\ScreenShare.ico</ApplicationIcon>
     <Product>ScreenShare Desktop</Product>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
@@ -26,6 +26,7 @@
     <Compile Include="tests/Motion.cs" Condition="'$(LayerBench)'=='true'"/>
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <Resource Include="Assets\ScreenShare.ico"/>
+    <Resource Include="Assets\Coop.png"/>
     <EmbeddedResource Include=".work/capture.zip" LogicalName="capture.zip"/>
     <EmbeddedResource Include=".work/Transport.dll" LogicalName="Transport.dll" Condition="'$(LayerLoop)'!='true'"/>
     <EmbeddedResource Include=".work/LoopTransport.dll" LogicalName="Transport.dll" Condition="'$(LayerLoop)'=='true'"/>

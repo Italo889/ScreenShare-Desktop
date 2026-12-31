@@ -2,6 +2,16 @@
 
 Datas de publicação no horário de Brasília.
 
+## [0.1.0 beta 9](https://github.com/Italo889/ScreenShare-Desktop/releases/tag/v0.1.0-beta.9) · 31/12/2026
+
+### Os mascotes do ScreenShare
+
+- Dois robôs com controles e fones de ouvido dão as boas-vindas nas abas **Transmitir** e **Assistir**.
+- A janela de atualização ganhou a mesma ilustração, com espaço para os dois mascotes, do início da busca à conclusão do download.
+- A imagem é estática e vem incluída no aplicativo. A captura, a transmissão e a reprodução continuam com as mesmas configurações.
+
+Na beta 8, o aviso automático ainda mostra a paisagem. Os mascotes aparecem depois que o app reinicia na beta 9.
+
 ## [0.1.0 beta 8](https://github.com/Italo889/ScreenShare-Desktop/releases/tag/v0.1.0-beta.8) · 31/12/2026
 
 ### Busca automática de atualizações

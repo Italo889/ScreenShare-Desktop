@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Automation;
-using System.Windows.Media;
 
 namespace ScreenShare;
 
@@ -15,7 +14,6 @@ public partial class UpdateWindow : Window {
 
     public UpdateWindow(){
         InitializeComponent();
-        Landscape.Background=Scenery.Create();
         Current.Text=Updates.Label;
         ShowStep(Step.Check,"Buscando atualizações…","Consultando as versões disponíveis no GitHub.");
         Loaded+=async (_,_)=>{if(step==Step.Check)await Check();};
