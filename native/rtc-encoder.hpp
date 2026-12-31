@@ -14,7 +14,7 @@
 
 struct Counters {
     int fps=60,height=1080;
-    bool texture=false;
+    bool texture=false,textureMulti=false;
     std::atomic<int> skipped{0};
     Backend backend=Backend::Auto;
     std::atomic<int> layerFrames[3]{};
@@ -35,12 +35,15 @@ class RtcEncoder final:public webrtc::VideoEncoder {
     int64_t amfChanged=-10000;
     int64_t lastChange=-100;
     int goodFrames=0;
+    struct Channel {bool synced=false;uint64_t next=0;int target=0;};
+    std::array<Channel,3> rid{};
     struct Stamp { int64_t pts; uint32_t rtp; int64_t captured; };
     std::deque<Stamp> pending;
     int audienceLimit()const{
         // Uplink feedback describes the path to the SFU, not the initial
         // forwarding capacity of a newly subscribed receiver.
-        const int initial=counts.height==1080?6400000:4500000;
+        const int initial=counts.textureMulti?(counts.height==1080?4400000:3900000):
+            (counts.height==1080?6400000:4500000);
         const auto joined=counts.firstViewerMs.load();
         if(joined<0)return std::min(maxrate,initial);
         const auto ramp=std::clamp<int64_t>(webrtc::TimeMillis()-joined-1800,0,12000);
@@ -51,11 +54,72 @@ class RtcEncoder final:public webrtc::VideoEncoder {
         fprintf(stderr,"H264 %s\n",reason);
         return -1;
     }
+    int compressedLayers(const webrtc::VideoFrame& frame,const std::vector<webrtc::VideoFrameType>* types){
+        using namespace webrtc;
+        auto buffer=frame.video_frame_buffer();
+        if(buffer->type()!=VideoFrameBuffer::Type::kNative)return fail("expected compressed layers");
+        auto primary=static_cast<const gpu::Unit*>(buffer.get());
+        const gpu::Unit* units[]={primary,primary->lower[0].get(),primary->lower[1].get()};
+        // Internal counters are high-to-low. The WebRTC offer is c,b,a.
+        int last=-1;
+        for(int i=0;i<3;i++){
+            auto& channel=rid[i];
+            auto& output=gpu::streamAt(i);
+            auto* unit=units[i];
+            if(!channel.target){channel.synced=false;units[i]=nullptr;continue;}
+            output.goal=std::min(channel.target,i==0?audienceLimit():output.cap);
+            if((!unit||!unit->key)&&types&&types->size()>size_t(2-i)&&(*types)[2-i]==VideoFrameType::kVideoFrameKey)
+                output.requestKey=true;
+            if(!unit)continue;
+            if(unit->width()!=output.width||unit->height()!=output.height)return fail("wrong RID dimensions");
+            if(!unit->key&&(!channel.synced||channel.next!=unit->sequence)){
+                if(channel.synced)++counts.skipped;
+                channel.synced=false;output.requestKey=true;units[i]=nullptr;continue;
+            }
+            if(last<0)last=i;
+        }
+        for(int i=2;i>=0;--i){
+            auto* unit=units[i];
+            if(!unit)continue;
+            auto& channel=rid[i];
+            EncodedImage out;
+            out.SetEncodedData(unit->bytes);
+            out.SetSimulcastIndex(2-i);
+            out.SetRtpTimestamp(frame.rtp_timestamp());
+            out.capture_time_ms_=frame.render_time_ms();
+            out._encodedWidth=unit->width();out._encodedHeight=unit->height();
+            out.SetFrameType(unit->key?VideoFrameType::kVideoFrameKey:VideoFrameType::kVideoFrameDelta);
+            CodecSpecificInfo info{};info.codecType=kVideoCodecH264;
+            info.end_of_picture=i==last;
+            info.codecSpecific.H264={H264PacketizationMode::NonInterleaved,0xff,false,unit->key};
+            channel.synced=callback->OnEncodedImage(out,&info).error==EncodedImageCallback::Result::OK;
+            channel.next=unit->sequence+1;
+            if(!channel.synced){gpu::streamAt(i).requestKey=true;continue;}
+            ++counts.frames;++counts.layerFrames[i];counts.bytes+=unit->bytes->size();
+        }
+        return 0;
+    }
 public:
     RtcEncoder(AvLib& api,Counters& stats,int ceiling):lib(api),counts(stats),maxrate(ceiling),wanted(ceiling){}
     int InitEncode(const webrtc::VideoCodec* codec,const Settings&) override {
         try{
             if(!codec)return fail("no codec");
+            if(counts.textureMulti){
+                if(codec->numberOfSimulcastStreams!=3)return fail("three RIDs required");
+                for(int i=0;i<3;i++){
+                    const auto& layerConfig=codec->simulcastStream[2-i];
+                    auto& obs=gpu::streamAt(i);
+                    // At 1280x720, WebRTC rounds 2/3 and 1/3 to 853 and 427.
+                    // OBS uses even NV12 widths. Report the actual bitstream
+                    // dimensions in compressedLayers, never the rounded request.
+                    const bool evenCrop=counts.height==720 && i>0 &&
+                        layerConfig.width==(i==1?853:427) && obs.width==layerConfig.width-1;
+                    if((layerConfig.width!=obs.width&&!evenCrop)||layerConfig.height!=obs.height)
+                        return fail("RID size mismatch");
+                    rid[i]={false,0,obs.cap};
+                }
+                return 0;
+            }
             if(codec->numberOfSimulcastStreams>1)return WEBRTC_VIDEO_CODEC_ERR_SIMULCAST_PARAMETERS_NOT_SUPPORTED;
             layer=codec->height==counts.height?0:codec->height>counts.height/2?1:2;
             const int fps=std::clamp<int>(codec->maxFramerate,1,counts.fps);
@@ -79,7 +143,7 @@ public:
         e.has_trusted_rate_controller=true;
         e.is_hardware_accelerated=counts.backend!=Backend::Cpu;
         e.supports_native_handle=counts.texture;
-        e.supports_simulcast=false;
+        e.supports_simulcast=counts.textureMulti;
         if(!counts.texture)e.preferred_pixel_formats={webrtc::VideoFrameBuffer::Type::kNV12};
         return e;
     }
@@ -87,6 +151,17 @@ public:
         // Encoder and congestion controller exchange bps. Never read the test timer.
         const int target=(int)p.bitrate.get_sum_bps();
         counts.requested=target;
+        if(counts.textureMulti){
+            for(int i=0;i<3;i++){
+                auto& output=gpu::streamAt(i);
+                auto& channel=rid[i];
+                int nextRate=std::min(output.cap,int(p.bitrate.GetSpatialLayerSum(2-i)));
+                if(!nextRate){channel.synced=false;output.goal=180000;}
+                else if(!channel.target)output.requestKey=true;
+                channel.target=nextRate;
+            }
+            return;
+        }
         if(target>0)wanted=std::clamp(target,180000,maxrate);
         if(counts.texture)gpu::bridge.goal=std::min(wanted,audienceLimit());
     }
@@ -95,6 +170,7 @@ public:
         if((!counts.texture&&!hw)||!callback)return fail("uninitialized");
         try{
             const auto begin=TimeMicros();
+            if(counts.textureMulti)return compressedLayers(frame,types);
             const auto source=frame.video_frame_buffer();
 
             const bool idr=types&&std::find(types->begin(),types->end(),VideoFrameType::kVideoFrameKey)!=types->end();
@@ -163,7 +239,7 @@ public:
             pending.push_back({hw->index,frame.rtp_timestamp(),frame.render_time_ms()});
             const auto* received=hw->submit(idr||refresh||reset);
             const auto elapsed=TimeMicros()-begin;
-            if(elapsed>16667)++counts.slowFrames;
+            if(elapsed>1000000/hw->fps)++counts.slowFrames;
             counts.maxEncodeMs=std::max(counts.maxEncodeMs.load(),int(elapsed/1000));
             if(!received)return pending.size()<=6?0:fail("encoder queue stalled");
             const auto& packet=*received;
@@ -206,7 +282,7 @@ struct RtcFactory final:webrtc::VideoEncoderFactory{
     RtcFactory(AvLib& api,Counters& counts,int cap,bool enabled):layers(api,counts,cap),simulcast(enabled){}
     std::vector<webrtc::SdpVideoFormat> GetSupportedFormats() const override{return layers.GetSupportedFormats();}
     std::unique_ptr<webrtc::VideoEncoder> Create(const webrtc::Environment& env,const webrtc::SdpVideoFormat& format) override{
-        if(!simulcast)return layers.Create(env,format);
+        if(!simulcast||layers.counts.textureMulti)return layers.Create(env,format);
         return std::make_unique<webrtc::SimulcastEncoderAdapter>(env,&layers,nullptr,format);
     }
 };

@@ -129,6 +129,10 @@ sealed partial class Room
     async Task Handle(JsonElement msg,CancellationToken ct)
     {
         switch(Value(msg,"type")){
+            case "pending-approval":
+                await ReleasePlayer();
+                var reference=Value(msg,"requestId");
+                Message?.Invoke("Aguardando aprovação · "+(reference is {Length:32}?reference[..4].ToUpperInvariant():""));break;
             case "waiting":Message?.Invoke("Aguardando o transmissor…");break;
             case "broadcaster-away":
                 await ReleasePlayer();Message?.Invoke("Aguardando o transmissor voltar…");break;
@@ -163,6 +167,7 @@ sealed partial class Room
             case "removed":throw new Notice("O transmissor removeu você da sala.");
             case "error":throw new Notice(Value(msg,"code") switch{
                 "viewer-already-active"=>"Este dispositivo já está assistindo a outra sala.",
+                "admission-denied"=>"Pedido recusado ou expirado. Peça autorização ao transmissor.",
                 "room-full"=>"A sala está cheia.",
                 "room-not-found"=>"Sala não encontrada. Confira o link.",
                 _=>"Não foi possível entrar. Confira o link e tente novamente."
@@ -170,6 +175,7 @@ sealed partial class Room
         }
     }
 
+    internal string DisplayName {get;init;}="";
     internal async Task WatchVideo(CancellationToken ct)
     {
         if(!viewer)throw new InvalidOperationException();
@@ -177,7 +183,7 @@ sealed partial class Room
             using(var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct)){
                 deadline.CancelAfter(15000);
                 await socket.ConnectAsync(ws,deadline.Token);
-                await Send(new {type="join",role="viewer",peerId},deadline.Token);
+                await Send(new {type="join",role="viewer",peerId,displayName=DisplayName},deadline.Token);
             }
             var pending=Receive(stop.Token);
             reader=pending;

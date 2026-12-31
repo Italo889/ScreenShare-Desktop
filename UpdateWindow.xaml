@@ -1,0 +1,94 @@
+<Window x:Class="ScreenShare.UpdateWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Atualizações do ScreenShare" Width="460" SizeToContent="Height"
+ WindowStyle="None" ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
+ AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False"
+ FontFamily="Segoe UI" FontSize="14" Foreground="#F7F6FC"
+ UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+ <Border x:Name="Card" Background="#161620" BorderBrush="#5A516E" BorderThickness="1" CornerRadius="16"
+         TextElement.Foreground="#FFFFFF" TextElement.FontFamily="Segoe UI" TextElement.FontSize="14">
+ <Border.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Height" Value="45"/><Setter Property="Padding" Value="14,0"/>
+   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Background" Value="#2D2D40"/><Setter Property="Foreground" Value="White"/>
+   <Setter Property="BorderBrush" Value="#524F69"/>
+   <Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Border x:Name="Frame" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="9"
+          Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"
+         TextElement.Foreground="{TemplateBinding Foreground}"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="#C6B5FF"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="White"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="Frame" Property="Opacity" Value=".78"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value=".5"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
+  </Style>
+ </Border.Resources>
+  <StackPanel>
+   <Grid Height="128" MouseLeftButtonDown="DragHeader">
+    <Border x:Name="Landscape" CornerRadius="15,15,0,0"/>
+    <Border CornerRadius="15,15,0,0">
+     <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+      <GradientStop Color="#50211A46" Offset="0"/><GradientStop Color="#00000000" Offset=".4"/>
+      <GradientStop Color="#161620" Offset="1"/>
+     </LinearGradientBrush></Border.Background>
+    </Border>
+    <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16" Background="#DD171329" CornerRadius="9" Padding="7,5,10,5">
+     <StackPanel Orientation="Horizontal">
+      <Image Source="Assets/ScreenShare.ico" Width="20" Height="20" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <TextBlock Margin="7,0,0,0" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center" FontSize="13">ScreenShare <Run Foreground="#D7C5FF">P2P</Run></TextBlock>
+     </StackPanel>
+    </Border>
+    <Button x:Name="Dismiss" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16" Width="30" Height="30"
+      Padding="0" FontFamily="Segoe MDL2 Assets" FontSize="13" Background="#F01A152D" Foreground="White" Content="&#xE711;"
+      AutomationProperties.Name="Fechar" ToolTip="Fechar (Esc)" Click="DismissClick"/>
+   </Grid>
+   <StackPanel Margin="26,0,26,24">
+    <TextBlock x:Name="Heading" TextWrapping="Wrap" FontSize="25" FontWeight="SemiBold" Foreground="White" AutomationProperties.LiveSetting="Polite"/>
+    <StackPanel x:Name="Versions" Orientation="Horizontal" Margin="0,13,0,0" VerticalAlignment="Center">
+     <TextBlock x:Name="Current" VerticalAlignment="Center" FontSize="14" Foreground="#E5E2F2"/>
+     <TextBlock x:Name="Arrow" VerticalAlignment="Center" Margin="10,0" FontSize="14" Foreground="#ABA4C1" FontFamily="Segoe MDL2 Assets" Text="&#xE72A;"/>
+     <Border x:Name="Badge" Background="#3C2B5F" CornerRadius="6" Padding="9,4">
+      <TextBlock x:Name="Target" FontSize="14" FontWeight="SemiBold" Foreground="#F4EDFF"/>
+     </Border>
+     <TextBlock x:Name="SizeLabel" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="#DED9ED" FontSize="13"/>
+    </StackPanel>
+    <TextBlock x:Name="Description" Margin="0,14,0,0" TextWrapping="Wrap" LineHeight="22" Foreground="#E5E3F0"/>
+    <StackPanel x:Name="Meter" Visibility="Collapsed" Margin="0,15,0,0">
+     <ProgressBar x:Name="Bar" Minimum="0" Maximum="100" Height="7" Background="#353342" Foreground="#AC85FF"
+        BorderThickness="0" AutomationProperties.Name="Progresso da atualização">
+      <ProgressBar.Template><ControlTemplate TargetType="ProgressBar">
+       <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="4">
+        <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" CornerRadius="4"/>
+       </Border>
+      </ControlTemplate></ProgressBar.Template>
+     </ProgressBar>
+     <DockPanel Margin="0,7,0,0">
+      <TextBlock x:Name="Percent" DockPanel.Dock="Right" FontWeight="SemiBold" Foreground="#D5BFFF"/>
+      <TextBlock x:Name="Amount" FontSize="13" Foreground="#C2BECF"/>
+     </DockPanel>
+    </StackPanel>
+    <Grid Margin="0,23,0,0">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="138"/><ColumnDefinition/></Grid.ColumnDefinitions>
+     <Button x:Name="Later" Foreground="White" Content="Agora não" Click="DismissClick"/>
+     <Button x:Name="Primary" Grid.Column="1" Margin="12,0,0,0" BorderBrush="#A888FF" Foreground="White" Click="PrimaryClick">
+      <Button.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+       <GradientStop Color="#7541E2" Offset="0"/><GradientStop Color="#5823C0" Offset="1"/>
+      </LinearGradientBrush></Button.Background>
+      <StackPanel Orientation="Horizontal">
+       <TextBlock FontFamily="Segoe MDL2 Assets" Foreground="White" FontSize="17" x:Name="Glyph" VerticalAlignment="Center" Margin="0,0,10,0"/>
+       <TextBlock x:Name="ActionText" Foreground="White" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      </StackPanel>
+     </Button>
+    </Grid>
+   </StackPanel>
+  </StackPanel>
+ </Border>
+</Window>

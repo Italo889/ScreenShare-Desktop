@@ -2,6 +2,10 @@ using System.Reflection;
 using System.IO;
 using ScreenShare;
 
+if(StartupProfile.Fit(3,8000,false)!=1||StartupProfile.Fit(3,8000,true)!=0||
+   StartupProfile.Fit(0,50000,true)!=0||StartupProfile.Fit(1,0,false)!=1||
+   StartupProfile.Fit(3,18000,true)!=3)throw new Exception("Automatic profile budget");
+
 if(Updates.Parse("v0.1.0-beta.1")!=new Version(0,1,0,1)||
    Updates.Parse("v0.1.0-beta.1/extra")!=null||Updates.Parse("v0.1.0-beta.2")<=Updates.Parse("v0.1.0-beta.1"))
     throw new Exception("Version check failed");
@@ -109,6 +113,38 @@ if(args[0]=="--links"){
     File.WriteAllText(Path.Combine(folder,"room.json"),"{");
     if(RoomLink.Get(folder,start.AddHours(27)).Id==rotated.Id)throw new Exception("Invalid data reused");
     Console.WriteLine("PASS persist, expiry, rotation, reopen, corrupt file");
+    return;
+}
+if(args[0]=="--swap"){
+    var previous=Path.GetFullPath(args[1]);
+    var candidate=Path.GetFullPath(args[2]);
+    var targetVersion=Updates.Parse(args[3])!;
+    static string Digest(string path){
+        using var stream=File.OpenRead(path);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
+    }
+    var prior=Digest(previous);
+    var next=Digest(candidate);
+    if(prior==next)throw new Exception("Need two versions");
+    foreach(bool succeed in new[]{false,true}){
+        var fixture=Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory,Guid.NewGuid().ToString("N")));
+        var dest=Path.Combine(fixture.FullName,"ScreenShare.exe");
+        var source=Path.Combine(fixture.CreateSubdirectory("staging").FullName,"ScreenShare.exe");
+        File.Copy(previous,dest);
+        File.Copy(candidate,source);
+        File.Copy(candidate+".sig",source+".sig");
+        var attempts=new List<string>();
+        try{
+            Updates.ReplaceAndRestart(source,dest,targetVersion,app=>{
+                attempts.Add(Digest(app));
+                return succeed||attempts.Count==2;
+            });
+            if(!succeed)throw new Exception("Failed restart accepted");
+        }catch(IOException)when(!succeed&&attempts.Count==2){}
+        if(attempts[0]!=next||Digest(dest)!=(succeed?next:prior)||
+           (succeed?Digest(dest+".bak")!=prior:attempts[1]!=prior))throw new Exception("Wrong replacement");
+    }
+    Console.WriteLine("PASS signed replacement, previous binary backup and simulated restart rollback");
     return;
 }
 if(args[0]=="--live"){

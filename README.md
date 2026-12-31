@@ -6,6 +6,34 @@ Aplicativo experimental para transmitir e assistir no Windows x64. Escolha uma j
 
 [Histórico de mudanças e datas das versões](CHANGELOG.md)
 
+## Preferências da beta 7
+
+Antes de entrar ou transmitir, abra a engrenagem. Você pode escolher se o
+aplicativo vai para a bandeja ao minimizar, configurar os atalhos e exigir
+aprovação para cada espectador. A opção de aprovação começa desligada. Se o
+servidor não confirmar a opção quando solicitada, a transmissão é cancelada.
+Ao receber um pedido por código ou link, confira a referência de quatro
+caracteres com seu amigo. O nome é informado pelo visitante e pode se repetir.
+
+O player usa a mesma reprodução na janela flutuante. Redimensione pela borda
+e use **Voltar** ou **Esc** para restaurar a janela. Com a opção de bandeja
+ativa, minimize e clique no ícone junto ao relógio para voltar. O botão
+direito oferece **Abrir ScreenShare** e **Sair**.
+
+| Ação | Atalho padrão com o aplicativo em foco |
+|---|---|
+| Tela cheia | F11 ou clique duplo no vídeo |
+| Janela flutuante | Ctrl + Shift + P |
+| Silenciar ou ativar o som | Ctrl + Shift + M |
+| Copiar o link na tela de transmissão | Ctrl + Shift + L |
+
+O arquivo `.local/preferences.json` guarda perfil, som, camadas, modo leve,
+volume, qualidade de recepção, nome opcional, aprovação, bandeja e atalhos.
+A janela de captura precisa ser escolhida a cada abertura. A contagem ao
+vivo inclui apenas espectadores admitidos. O tempo diário mostrado considera
+o menor saldo entre o dispositivo e a rede. O aviso muda de cor nos últimos
+15 minutos.
+
 ## Antes de abrir
 
 - Use Windows 10 ou 11 x64 com Direct3D 11. Em uma camada, o app tenta NVENC, AMD AMF ou Intel Quick Sync (QSV) na GPU usada pelo OBS. AMF em Radeon dedicada ou integrada e QSV em Intel ainda aguardam testes nos respectivos equipamentos. Em PCs modestos, comece com 720p30 e uma camada. Para áudio por aplicativo, prefira Windows 11.
@@ -16,17 +44,36 @@ Aplicativo experimental para transmitir e assistir no Windows x64. Escolha uma j
 
 ## Como o app escolhe a qualidade
 
+### Opções experimentais
+
+As opções abaixo começam desligadas. A GPU direta foi testada localmente em uma GTX 1660 SUPER. Para os primeiros testes, deixe a aprovação e a conexão P2P desligadas. A publicação do aplicativo não atualiza o servidor.
+
+- **GPU nas três qualidades** requer **Qualidade no navegador**. O OBS abre três sessões H.264 sobre a mesma cena. Cada uma precisa fornecer um quadro-chave decodificável com a resolução esperada. Se o motor recusar essa configuração, o aplicativo tenta novamente com as três camadas pelo caminho compatível. O rótulo **GPU ×3** identifica o caminho direto. Desligue a opção se o jogo perder fluidez.
+- **Escolha automática** considera RAM, processadores lógicos, memória de vídeo e, se existir, a estimativa de saída do WebRTC de até seis horas atrás. Usa o primeiro quartil de até 90 amostras após a partida inicial do estimador. Exige pelo menos 12 observações válidas. Reserva 15% sobre a soma dos tetos das camadas e do áudio. Uma sessão limitada pelo perfil pode subestimar a banda real. A resolução é escolhida antes de abrir a sala. Durante a transmissão o WebRTC ajusta a taxa e as camadas, sem reiniciar a captura para trocar de perfil.
+- **Detalhes em movimento** tenta quantização adaptativa na camada principal do NVENC direto nos perfis mais pesados e Lanczos ao reduzir uma janela maior. A disponibilidade depende do encoder. Para comparar resultados, altere só esta opção e mantenha a mesma cena e o mesmo bitrate.
+- **P2P ao atingir a cota** exige aprovação, uma camada e o Worker compatível. Só é tentado para os limites diário, da rede ou mensal. A troca reabre a sala com o mesmo link, interrompe o vídeo durante a negociação e exige nova aprovação. O primeiro modo direto atende uma pessoa por vez. Convites numéricos do SFU não acompanham a migração. O endereço IP pode ficar visível ao outro computador e redes restritivas podem impedir a conexão direta. Não há retransmissão TURN nesse modo.
+
+### Estatísticas
+
+Clique no gráfico no cabeçalho. O relatório usa campos numéricos do WebRTC e rótulos fixos. A cópia é local e manual. Não há envio automático do relatório. Os dados de recepção e envio pertencem ao computador que abriu o painel. Para investigar uma partida, compare o relatório de cada lado no mesmo momento.
+
+O bitrate de vídeo é calculado por diferença de bytes RTP, sem o áudio. Nas três camadas, o total de quadros enviados soma os três fluxos. O FPS da codificação representa a maior camada ativa. O RTT mede a conexão com o SFU ou com o outro computador em P2P. Não mede o tempo entre a captura e a tela. A perda no transmissor vem do feedback do transporte e a do espectador vem das estatísticas de recepção. A contagem de congelamentos é fornecida pelo receptor. O caminho direto não atribui ao codificador o tempo de repasse dos pacotes comprimidos. Um traço indica uma métrica indisponível. O diagnóstico é uma hipótese.
+
+O [protocolo de benchmark](tests/BENCHMARK.md) descreve as medições necessárias antes de considerar mudanças nos padrões.
+
+### Perfil inicial
+
 O perfil inicial considera RAM, processadores lógicos e memória de vídeo dedicada do adaptador padrão. Em uma máquina de 8 GB com até 2 GB dedicados, o app sugere 720p30. Com 16 GB e vídeo integrado com pouca memória dedicada, sugere no máximo 720p60. São sugestões e todos os perfis continuam disponíveis. As camadas extras começam desativadas.
 
 O modo de uma camada segue a ideia de manter as texturas no dispositivo gráfico, como no [caminho D3D11 do Sunshine](https://github.com/LizardByte/Sunshine/blob/master/src/platform/windows/display_vram.cpp). A implementação usa os módulos do próprio OBS. O motor verifica se o OBS ativou a saída por textura sem solicitar vídeo bruto, verifica o perfil H.264 e decodifica o primeiro quadro-chave antes de abrir a sala. O indicador **GPU** identifica esse caminho. Apenas o vídeo comprimido segue para o adaptador WebRTC. O áudio continua separado.
 
-Quando a inicialização por textura falha ou há três qualidades, a compatibilidade usa quadros NV12 em memória, tenta NVENC e AMF pelo FFmpeg e depois x264 por CPU. O nome do codificador aparece durante o teste. Computadores sem codificador compatível podem precisar de 720p30 com uma camada. O uso de CPU depende da cena e da carga do jogo.
+O modo compatível usa quadros NV12 em memória, tenta NVENC e AMF pelo FFmpeg e depois x264 por CPU. Esse é o padrão para três qualidades. O nome do codificador aparece durante o teste. Computadores sem codificador compatível podem precisar de 720p30 com uma camada. O uso de CPU depende da cena e da carga do jogo.
 
 ## Assistir no Windows
 
 Selecione **Assistir**, digite os seis dígitos do convite ou cole o link completo e clique em **Entrar na sala**. Preserve os zeros à esquerda. O número aceita formatos como `001234` e `001 234`. O app também aceita o identificador original após o `#`, de 16 a 64 caracteres, com distinção entre maiúsculas e minúsculas. Os links devem ser HTTPS de `screensharep2p.netlify.app`.
 
-Para usar o código de seis dígitos, os dois PCs precisam da beta 6 ou posterior. O número só funciona no app e deixa de valer se o transmissor reiniciar a transmissão. Se o número estiver indisponível, use o link completo. O vencimento do número não desconecta quem já está assistindo.
+O app aceita o código desde a beta 6. O uso no navegador exige o site 1.12.5 e o Worker compatível. O número deixa de valer se o transmissor reiniciar a transmissão. Se o número estiver indisponível, use o link completo. O vencimento do número não desconecta quem já está assistindo.
 
 - Use o controle de volume ou o botão de som. Dê dois cliques no vídeo ou use **F11** para alternar a tela cheia. **Esc** sai da tela cheia. **Sair** desconecta apenas o espectador.
 - A seleção de qualidade aparece quando a sala publica várias camadas no SFU. Em P2P ou com uma camada só, o player apresenta a qualidade original.
@@ -40,7 +87,7 @@ Para usar o código de seis dígitos, os dois PCs precisam da beta 6 ou posterio
 1. Abra o jogo em modo janela ou sem bordas. Evite minimizar a janela capturada.
 2. Clique em **Atualizar lista** e escolha a janela exata. A opção de áudio inclui o aplicativo e seus subprocessos. O microfone fica fora da captura.
 3. Comece com **Testar neste PC**. O teste de dez segundos usa a janela escolhida e não cria uma sala. Se o PC estiver sobrecarregado, reduza o perfil.
-4. Clique em **Iniciar transmissão**. Use **Copiar link** ou, ao vivo, **Código da sala** para criar um convite de seis dígitos válido por até dez minutos. Clique no número para copiá-lo. O contador indica o tempo restante. Quem entrar pelo número recebe uma permissão de espectador para a transmissão atual, sem receber o link de 24 horas. Compartilhe convites só com pessoas de confiança. A transmissão usa a cota do serviço. Não há fallback P2P nesta beta.
+4. Clique em **Iniciar transmissão**. Use **Copiar link** ou, ao vivo, **Código da sala** para criar um convite de seis dígitos válido por até dez minutos. Clique no número para copiá-lo. O contador indica o tempo restante. Quem entrar pelo número recebe uma permissão de espectador para a transmissão atual, sem receber o link de 24 horas. Compartilhe convites só com pessoas de confiança. A transmissão usa a cota do serviço. A conexão P2P opcional depende de suporte do servidor.
 5. **Parar** encerra a captura. A captura continua se o título mudar após a conexão à mesma janela. Fechar ou minimizar a janela encerra a captura. Se duas janelas tiverem o mesmo título, diferencie-as antes de começar. Em falhas transitórias de rede, o aplicativo tenta reabrir a mesma sala até três vezes, após 1, 2 e 4 segundos. O espectador pode precisar reabrir o link.
 
 | Perfil | Teto do vídeo |
@@ -54,11 +101,11 @@ Os limites da tabela são da camada principal. **Qualidade no navegador** habili
 
 **Copiar link** reserva o endereço da sala. O app o reutiliza por até 24 horas desde a criação, inclusive depois de reiniciar, na mesma pasta do EXE. **Novo link** troca o endereço das próximas transmissões. Expirar não interrompe uma transmissão em curso. O endereço fica em `.local/room.json`. Nos links novos, o serviço verifica a identidade local de quem transmite desde a primeira entrada. Nos antigos, a vinculação ocorre quando o transmissor entra após a atualização do servidor. Se mudar de PC ou perder a identidade local, use **Novo link**. Não compartilhe a pasta `.local`.
 
-Reserve margem de upload para áudio, controle e retransmissões. Ao entrar o primeiro espectador, o teto inicial da camada principal em 1080p é de 6,4 Mbps por 1,8 s. Depois desse período, o teto sobe gradualmente conforme o perfil e a banda estimada. Os números da janela são do transmissor. O desempenho no jogo e no aparelho do espectador pode variar.
+Reserve margem de upload para áudio, controle e retransmissões. Ao entrar o primeiro espectador, o teto inicial da camada principal em 1080p é de 6,4 Mbps por 1,8 s com uma camada ou 4,4 Mbps com GPU direta nas três qualidades. Depois desse período, o teto sobe gradualmente conforme o perfil e a banda estimada. Os números da janela são do transmissor. O desempenho no jogo e no aparelho do espectador pode variar.
 
 ## Atualizar
 
-Com a transmissão parada, clique em **Buscar atualizações**. A consulta acessa a API pública do GitHub deste projeto, incluindo pré-lançamentos. Ao confirmar uma versão superior, o aplicativo baixa o EXE e a assinatura, verifica versão e assinatura ECDSA P-256 com SHA-256, substitui o executável e reinicia. Mantém a versão anterior em `.bak`. Se precisar restaurá-la, feche o programa e copie o arquivo de backup para uma pasta separada com a extensão `.exe`. A pasta de preparação `.update-*` pode permanecer no disco.
+Saia da sala ou pare a transmissão e clique em **Buscar atualizações**. A partir da beta 7, a janela mostra a versão disponível, o tamanho do arquivo e o progresso. Clique em **Baixar e reiniciar** para continuar. Você pode cancelar o download antes da troca. Quem parte da beta 6 ainda vê o aviso da versão anterior nessa primeira atualização. A consulta acessa a API pública do GitHub deste projeto, incluindo pré-lançamentos. Ao confirmar uma versão superior, o aplicativo baixa o EXE e a assinatura, verifica versão e assinatura ECDSA P-256 com SHA-256, substitui o executável e reinicia. Mantém a versão anterior em `.bak`. Se precisar restaurá-la, feche o programa e copie o arquivo de backup para uma pasta separada com a extensão `.exe`. A pasta de preparação `.update-*` pode permanecer no disco.
 
 ## Compilar e testar
 
@@ -78,9 +125,9 @@ Para testar os perfis iniciais, execute `dotnet run --project tests/Check.csproj
 
 O primeiro teste usa uma cor sólida. O segundo coloca apenas o EXE em uma pasta nova dentro de `.work`, captura a janela do próprio programa com `--exercise` e confere os caminhos das bibliotecas carregadas. Ambos são locais. O parâmetro de diagnóstico `--test-sfu-color` cria uma sala real por cerca de dez segundos. Use apenas com autorização do serviço.
 
-A publicação usa o padrão `v0.1.0-beta.4` com versões de arquivo e assembly `0.1.0.4`. Para a próxima beta, incremente a revisão nos três campos do projeto. O mantenedor usa `Sign.ps1` com sua chave privada local protegida pelo Windows. A chave privada não faz parte do repositório. Um fork deve escolher a própria chave pública e o próprio repositório em `Updates.cs` antes de distribuir.
+A publicação usa o padrão `v0.1.0-beta.7` com versões de arquivo e assembly `0.1.0.7`. Para a próxima beta, incremente a revisão nos três campos do projeto. O mantenedor usa `Sign.ps1` com sua chave privada local protegida pelo Windows. A chave privada não faz parte do repositório. Um fork deve escolher a própria chave pública e o próprio repositório em `Updates.cs` antes de distribuir.
 
-Para validar os artefatos oficiais localmente, execute `dotnet run --project tests/Check.csproj -- dist/ScreenShare.exe v0.1.0-beta.4` com o EXE e o arquivo .sig lado a lado. O teste cobre assinatura, arquivo adulterado, versão divergente e formato de tag.
+Para validar os artefatos oficiais localmente, execute `dotnet run --project tests/Check.csproj -- dist/ScreenShare.exe v0.1.0-beta.7` com o EXE e o arquivo .sig lado a lado. O teste cobre assinatura, arquivo adulterado, versão divergente e formato de tag.
 
 ## Licenças
 

@@ -1,10 +1,15 @@
 #include <winsock2.h>
+#ifdef SCREENSHARE_LOOP
+#include <ws2tcpip.h>
+#include <sstream>
+#endif
 #include "rtc-encoder.hpp"
 
 #include "api/audio/create_audio_device_module.h"
 #include "api/audio_codecs/builtin_audio_decoder_factory.h"
 #include "api/audio_codecs/builtin_audio_encoder_factory.h"
 #include "recovery.hpp"
+#include "metrics.hpp"
 #include "api/environment/environment_factory.h"
 #include "api/make_ref_counted.h"
 #include "api/notifier.h"
@@ -28,6 +33,10 @@
 
 using namespace webrtc;
 using namespace std::chrono;
+#ifdef SCREENSHARE_LOOP
+#include "api/video/i420_buffer.h"
+#include "watch-h264.hpp"
+#endif
 namespace {
 using Notify=void(*)(const char*);
 Notify notify=nullptr;
@@ -56,8 +65,9 @@ public:
 };
 struct PeerEvents:PeerConnectionObserver{
     using P=PeerConnectionInterface;
+    std::atomic<bool> gathered{false};
     void OnSignalingChange(P::SignalingState)override{}
-    void OnIceGatheringChange(P::IceGatheringState s)override{fprintf(stderr,"RTC gathering %d\n",int(s));}
+    void OnIceGatheringChange(P::IceGatheringState s)override{gathered=s==P::kIceGatheringComplete;}
     void OnIceCandidate(const IceCandidate*)override{fprintf(stderr,"RTC candidate ready\n");}
     void OnDataChannel(scoped_refptr<DataChannelInterface>)override{}
     void OnConnectionChange(P::PeerConnectionState s)override{
@@ -83,6 +93,10 @@ template<class T>T awaitResult(std::promise<T>& p){
     return f.get();
 }
 // One session per child process. OBS detaches both callbacks before shutdown.
+#ifdef SCREENSHARE_LOOP
+#include "../tests/Loop.hpp"
+#include "../tests/Uplink.hpp"
+#endif
 struct Config { int width,height,fps,cap,multi,backend; };
 std::array<int,3> layerRates(Config c){
     return {c.height==1080?700000:400000,c.height==1080?2500000:1300000,c.cap};
@@ -95,11 +109,13 @@ std::mutex state,audioState;
 std::condition_variable cv;
 bool stopped=false;
 std::string answerText;
+struct RemoteCandidate {std::string mid;int line;std::string sdp;};
+std::deque<RemoteCandidate> candidates;
 scoped_refptr<Video> screen;
 scoped_refptr<Audio> sound;
 std::unique_ptr<H264Encoder> test;
 VideoFrameBufferPool pool(false,6);
-int stream(AvLib& api,bool offerOnly=false){
+int stream(AvLib& api,bool offerOnly=false,bool direct=false){
     const int cap=cfg.cap;
     auto network=Thread::CreateWithSocketServer(),worker=Thread::Create(),signaling=Thread::Create();
     if(!network->Start()||!worker->Start()||!signaling->Start())throw std::runtime_error("RTC threads");
@@ -112,7 +128,12 @@ int stream(AvLib& api,bool offerOnly=false){
     core.audio_encoder_factory=CreateBuiltinAudioEncoderFactory();
     core.audio_decoder_factory=CreateBuiltinAudioDecoderFactory();
     core.video_encoder_factory=std::make_unique<RtcFactory>(api,counts,cap,cfg.multi!=0);
+#ifdef SCREENSHARE_LOOP
+    auto codecPath=std::filesystem::current_path();
+    core.video_decoder_factory=std::make_unique<watch::Decoders>(std::make_shared<watch::DecodeState>(codecPath.c_str(),true));
+#else
     core.video_decoder_factory=CreateBuiltinVideoDecoderFactory();
+#endif
     const auto [low,middle,highest]=layerRates(cfg);
     const int transportCap=cap+700000+(cfg.multi?middle+low:0);
     core.network_controller_factory=std::make_unique<recovery::Factory>(transportCap);
@@ -122,6 +143,11 @@ int stream(AvLib& api,bool offerOnly=false){
     PeerEvents events;
     using P=PeerConnectionInterface;
     P::RTCConfiguration config;
+    if(direct){
+        P::IceServer stun;
+        stun.urls.push_back("stun:stun.cloudflare.com:3478");
+        config.servers.push_back(stun);
+    }
     config.pacer_burst_interval=TimeDelta::Millis(3);
     config.bundle_policy=P::kBundlePolicyMaxBundle;
     config.tcp_candidate_policy=P::kTcpCandidatePolicyDisabled;
@@ -170,7 +196,37 @@ int stream(AvLib& api,bool offerOnly=false){
     auto local=make_ref_counted<Applied>();
     pc->SetLocalDescription(local.get(),desc.release());
     if(!awaitResult(local->p))throw std::runtime_error("SetLocalDescription");
+    if(direct){
+        // Only the explicitly approved viewer receives this candidate-bearing offer.
+        for(int i=0;i<100&&!events.gathered;++i){
+            std::unique_lock guard(state);
+            if(cv.wait_for(guard,milliseconds(25),[]{return stopped;})){
+                guard.unlock();pc->Close();return 2;
+            }
+        }
+        sdp=signaling->BlockingCall([&]{return pc->local_description()->ToString();});
+        if(sdp.find("a=candidate:")==std::string::npos)throw std::runtime_error("No direct candidates");
+    }
+#ifdef SCREENSHARE_LOOP
+    LocalPeer localPeer;
+    auto peer=factory->CreatePeerConnectionOrError(config,PeerConnectionDependencies(&localPeer));
+    if(!peer.ok())throw std::runtime_error("Local RTC receiver");
+    auto other=peer.MoveValue();
+    TestUplink uplink;
+    const auto fullOffer=localPeer.gather(events,pc.get(),signaling.get());
+    if(auto test=std::getenv("SCREENSHARE_TEST_UPLINK")){
+        if(sscanf_s(test,"%d,%d",&uplink.warm,&uplink.limit)!=2||uplink.warm<5||uplink.warm>90||
+           uplink.limit<5||uplink.limit>300)throw std::runtime_error("Invalid test duration");
+        auto localAnswer=localPeer.reply(other.get(),TestUplink::strip(fullOffer),signaling.get());
+        answerText=uplink.redirect(fullOffer,localAnswer);
+        counts.firstViewerMs=TimeMillis();
+    }else{
+        answerText=localPeer.reply(other.get(),fullOffer,signaling.get());
+        counts.firstViewerMs=TimeMillis()-30000;
+    }
+#else
     emit("OFFER "+sdp);
+#endif
     std::unique_lock lock(state);
     if(!cv.wait_for(lock,seconds(30),[]{return stopped||!answerText.empty();})||stopped){
         lock.unlock();pc->Close();return 2;
@@ -183,10 +239,41 @@ int stream(AvLib& api,bool offerOnly=false){
     if(!awaitResult(remote->p))throw std::runtime_error("SetRemoteDescription");
     lock.lock(); screen=video;
     {std::lock_guard guard(audioState);sound=audio;}
-    cv.wait(lock,[]{return stopped;});
+    auto pollAt=steady_clock::now()+seconds(1);
+    while(!stopped){
+        cv.wait_until(lock,pollAt,[]{return stopped||!candidates.empty();});
+        if(stopped)break;
+        std::deque<RemoteCandidate> work;
+        work.swap(candidates);
+        lock.unlock();
+        if(direct)for(auto& ice:work){
+            std::unique_ptr<IceCandidate> c(CreateIceCandidate(ice.mid,ice.line,ice.sdp,nullptr));
+            if(c)pc->AddIceCandidate(c.get());
+        }
+        if(steady_clock::now()>=pollAt){
+            metrics::request(pc.get(),metrics::sender,false);
+#ifdef SCREENSHARE_LOOP
+            auto snapshot=make_ref_counted<LocalPeer::Read>();
+            snapshot->elapsed=uplink.start?(TimeMicros()-uplink.start)/1000:0;
+            fprintf(stderr,"RATE %lld %d %d %d %lld %lld\n",(long long)snapshot->elapsed,
+                counts.requested.load(),gpu::bridge.goal.load(),counts.skipped.load(),
+                (long long)recovery::delivered.load(),(long long)recovery::missing.load());
+            pc->GetStats(snapshot.get());
+            fprintf(stderr,"Loop decoded=%d height=%d\n",localPeer.frames.load(),localPeer.height.load());
+#endif
+            pollAt=steady_clock::now()+seconds(1);
+#ifdef SCREENSHARE_LOOP
+            if(uplink.limit)pollAt=steady_clock::now()+milliseconds(250);
+#endif
+        }
+        lock.lock();
+    }
     screen=nullptr;
     {std::lock_guard guard(audioState);sound=nullptr;}
     lock.unlock();
+#ifdef SCREENSHARE_LOOP
+    other->Close();
+#endif
     pc->Close();
     return counts.failed?3:0;
 }
@@ -202,13 +289,20 @@ API int Run(const wchar_t* dir, Config config, Notify cb,int local){
     try{
         AvLib api(dir);
         counts.texture=gpu::bridge.active;
+        counts.textureMulti=counts.texture&&gpu::multi();
+        if(counts.texture && (counts.textureMulti!=bool(cfg.multi)))throw std::runtime_error("GPU layer mismatch");
         std::unique_ptr<H264Encoder> hw;
         if(!counts.texture){
             hw=H264Encoder::open(api,static_cast<Backend>(cfg.backend),cfg.width,cfg.height,cfg.fps,cfg.cap);
             counts.backend=hw->backend;
         }
-        emit(std::string("ENCODER ")+encoderName(counts.backend)+(counts.texture?" · GPU":""));
+        emit(std::string("ENCODER ")+encoderName(counts.backend)+(counts.textureMulti?" · GPU ×3":counts.texture?" · GPU":""));
+#ifdef SCREENSHARE_LOOP
+        if(local!=1||!cfg.multi)throw std::runtime_error("Only offline three-layer testing is allowed");
+        hw.reset();rc=stream(api);
+#else
         if(local==2){hw.reset();rc=stream(api,true);}
+        else if(local==3){hw.reset();rc=stream(api,false,true);}
         else if(local){
             std::unique_lock lock(state);
             if(cfg.multi||counts.texture){
@@ -221,6 +315,7 @@ API int Run(const wchar_t* dir, Config config, Notify cb,int local){
             test.reset();localLayers.reset();
             rc=counts.failed?3:0;
         }else {hw.reset();rc=stream(api);}
+#endif
     }catch(const std::exception& e){fprintf(stderr,"Transport %s\n",e.what());}
     CleanupSSL();WSACleanup();
     return rc;
@@ -241,12 +336,39 @@ API int TryTexture(const wchar_t* bin,const char* id,void* settings,int w,int h,
     try{gpu::bridge.close();}catch(...){}
     return 0;
 }
-API void CloseTexture(){if(gpu::bridge.active)gpu::bridge.close();}
+API int TryTextureLayers(const wchar_t* bin,const char* id,void* high,void* mid,void* bottom,Config c,int start){
+    try{
+        auto [low,middle,cap]=layerRates(c);
+        gpu::middle.deliver=[](scoped_refptr<gpu::Unit> u){gpu::pairing.add(0,std::move(u));};
+        gpu::low.deliver=[](scoped_refptr<gpu::Unit> u){gpu::pairing.add(1,std::move(u));};
+        gpu::bridge.deliver=[](scoped_refptr<gpu::Unit> u){
+            gpu::pairing.attach(*u);
+            deliverCompressed(std::move(u));
+        };
+        if(!gpu::middle.open<1>(bin,id,mid,(c.width*2/3)&~1,c.height*2/3,middle,middle,c.fps/30)||
+           !gpu::low.open<2>(bin,id,bottom,(c.width/3)&~1,c.height/3,low,low,c.fps==60?3:2)||
+           !gpu::bridge.open(bin,id,high,c.width,c.height,start,cap))
+            throw std::runtime_error("GPU simulcast not available");
+        counts.backend=static_cast<Backend>(c.backend);
+        return 1;
+    }catch(const std::exception& e){fprintf(stderr,"GPU simulcast: %s\n",e.what());}
+    try{gpu::closeAll();}catch(...){}
+    return 0;
+}
+API void CloseTexture(){if(gpu::bridge.active)gpu::closeAll();}
 API void Answer(const char* text){std::lock_guard l(state);answerText=text;cv.notify_all();}
+API void PeerIce(const char* mid,int line,const char* candidate){
+    std::lock_guard guard(state);
+    if(!stopped&&candidates.size()<64){candidates.push_back({mid,line,candidate});cv.notify_all();}
+}
 API void Viewer(){if(counts.firstViewerMs<0)counts.firstViewerMs=TimeMillis();}
 API void Stop(){std::lock_guard l(state);stopped=true;cv.notify_all();}
 API int Stats(int64_t* bytes,int* high,int* medium,int* low){
     gpu::bridge.tick();
+    if(counts.textureMulti){
+        if(!gpu::bridge.healthy()||!gpu::middle.healthy()||!gpu::low.healthy())return -1;
+        gpu::middle.tick();gpu::low.tick();
+    }
     *high=counts.layerFrames[0];*medium=counts.layerFrames[1];*low=counts.layerFrames[2];
     *bytes=counts.bytes;
     return counts.failed?-1:counts.frames.load();
@@ -297,3 +419,21 @@ static void deliverCompressed(webrtc::scoped_refptr<gpu::Unit> unit){
 }
 
 #include "receiver.hpp"
+
+API void ReadMetrics(watch::Receiver* receiver,metrics::Sample* out){
+    if(receiver){
+        *out=receiver->stats->read();
+        if(receiver->pc&&!receiver->stats->pending)
+            receiver->signal->PostTask([pc=receiver->pc,data=receiver->stats]{
+                metrics::request(pc.get(),data,true);
+            });
+        return;
+    }
+    *out=metrics::sender->read();
+    out->packets=recovery::delivered.load();out->lost=recovery::missing.load();
+    out->skipped=counts.skipped.load();
+    if(!counts.texture&&(cfg.multi||out->time)){
+        out->late=counts.slowFrames.load();
+        out->peakMs=counts.maxEncodeMs.exchange(0);
+    }
+}

@@ -33,7 +33,7 @@ class Controller final:public NetworkControllerInterface {
         }
         for(auto& p:u.probe_cluster_configs){
             p.target_data_rate=std::min(p.target_data_rate,DataRate::BitsPerSec(ceiling));
-            next=p.at_time+TimeDelta::Millis(1600);
+            next=std::max(next,p.at_time+TimeDelta::Millis(1600));
         }
         return u;
     }
@@ -47,16 +47,26 @@ public:
             ProbeClusterConfig c;
             c.id=sequence++;
             c.at_time=p.at_time;
-            c.target_data_rate=DataRate::BitsPerSec(std::min<int64_t>(ceiling,rate*21/10));
+            // Limit the extra queued media if a constrained uplink has not
+            // recovered yet. Let GCC decide whether the probe succeeded.
+            c.target_data_rate=DataRate::BitsPerSec(std::min<int64_t>(ceiling,std::min(rate*2,rate+4000000)));
             c.target_duration=TimeDelta::Millis(60);
             c.target_probe_count=10;
             u.probe_cluster_configs.push_back(c);
-            next=p.at_time+TimeDelta::Millis(2300);
+            next=p.at_time+TimeDelta::Millis(2000);
             fprintf(stderr,"RTC probe %lld -> %lld\n",(long long)rate,(long long)c.target_data_rate.bps());
         }
         return u;
     }
     NetworkControlUpdate OnTransportPacketsFeedback(TransportPacketsFeedback f)override{
+#ifdef SCREENSHARE_LOOP
+        for(const auto& p:f.packet_feedbacks){
+            const auto& s=p.sent_packet;
+            if(s.pacing_info.probe_cluster_id>=1000000&&p.IsReceived()&&s.send_time.IsFinite())
+                fprintf(stderr,"PROBE %d %lld %lld %lld\n",s.pacing_info.probe_cluster_id,
+                    (long long)s.send_time.us(),(long long)p.receive_time.us(),(long long)s.size.bytes());
+        }
+#endif
         if(!f.packet_feedbacks.empty()){
             feedback=f.feedback_time;
             int lost=0;

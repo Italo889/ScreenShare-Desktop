@@ -26,12 +26,18 @@ public partial class MainWindow : Window
     long feedbackUntil;
     readonly Stopwatch elapsed=new();
     readonly System.Windows.Threading.DispatcherTimer ticker=new(){Interval=TimeSpan.FromSeconds(1)};
-    bool testing;
+    bool testing,directSession;
     void ArrangeStudio()
     {
         bool narrow=ActualWidth<972;
-        Volume.Width=ActualWidth<550?68:116;
-        WatchQuality.Width=ActualWidth<550?145:161;
+        bool smallPlayer=ActualWidth<610;
+        Volume.Width=smallPlayer?72:116;
+        VolumeLabel.Visibility=smallPlayer?Visibility.Collapsed:Visibility.Visible;
+        LeaveButton.Content=smallPlayer?"":"Sair";
+        LeaveButton.Width=smallPlayer?42:double.NaN;
+        LeaveButton.Padding=smallPlayer?new Thickness(9,0,0,0):new Thickness(12,6,12,6);
+        WatchQuality.Width=161;
+        Update.Content=ActualWidth<670?"Atualizar":"Buscar atualizações";
         WatchInfo.Visibility=ActualWidth<620?Visibility.Hidden:Visibility.Visible;
         Grid.SetRow(Nav,narrow?1:0);
         Nav.Margin=narrow?new Thickness(0,12,0,0):new Thickness();
@@ -42,7 +48,7 @@ public partial class MainWindow : Window
         Panel.Margin=compact?new Thickness(0,18,0,0):new Thickness(22,0,0,0);
         Studio.MaxWidth=compact?664:1260;
         Stage.MinHeight=compact?234:Math.Clamp(Math.Min((ActualWidth-500)*.50,ActualHeight-406),275,444);
-        VersionBadge.Visibility=ActualWidth<600?Visibility.Collapsed:Visibility.Visible;
+        VersionBadge.Visibility=ActualWidth<670?Visibility.Collapsed:Visibility.Visible;
     }
     void ArrangeInvite(object sender,SizeChangedEventArgs e)
     {
@@ -131,7 +137,7 @@ public partial class MainWindow : Window
         CopySaved.IsEnabled=!updating;
         Rotate.IsEnabled=retry==null&&!updating;
         SyncInvite();
-        Update.IsEnabled=retry==null&&viewStop==null&&!updating;
+        PreferencesButton.IsEnabled=Update.IsEnabled=retry==null&&viewStop==null&&!updating;
         Test.IsEnabled=retry==null && hasTarget&&!updating;
         Start.IsEnabled=!stopping&&!updating && (hasTarget || retry!=null);
         Options.Opacity=Options.IsEnabled?1:.72;
@@ -141,7 +147,7 @@ public partial class MainWindow : Window
     }
     void SyncInvite()
     {
-        if(link==null){
+        if(link==null||directSession){
             issuing?.Cancel();
             issuing=null;
             invite=null;
@@ -157,25 +163,26 @@ public partial class MainWindow : Window
             invite=null;
             inviteError="Código expirado. Clique para gerar outro.";
         }
-        CopyCode.IsEnabled=link!=null&&!stopping&&issuing==null;
+        CopyCode.IsEnabled=link!=null&&!directSession&&!stopping&&issuing==null;
         CodeNumber.Visibility=invite==null?Visibility.Collapsed:Visibility.Visible;
         CodeLabel.Visibility=invite==null?Visibility.Visible:Visibility.Collapsed;
         CodeLabel.Text=issuing!=null?"Gerando…":"Código da sala";
         CodeNumber.Text=invite==null?"":invite.Code.Insert(3," ");
-        CopyCode.ToolTip=link==null?"Inicie a transmissão para gerar o código.":
+        CopyCode.ToolTip=directSession?"No P2P use o link completo.":link==null?"Inicie a transmissão para gerar o código.":
             invite==null?"Gerar um código de 6 dígitos válido por até 10 minutos":"Clique para copiar o código da sala";
         System.Windows.Automation.AutomationProperties.SetName(CopyCode,invite==null?CodeLabel.Text:
             "Copiar código da sala "+string.Join(" ",invite.Code.ToCharArray()));
         RoomHint.Text=invite!=null
             ? (copyFeedback!=null&&Environment.TickCount64<feedbackUntil?copyFeedback:$"Expira em {seconds/60:00}:{seconds%60:00}")
-            : link==null?savedHint:inviteError??"Convite válido por até 10 min.";
+            : directSession?"P2P · Use o link completo.":link==null?savedHint:inviteError??"Convite válido por até 10 min.";
     }
     void SettingsChanged(object sender,SelectionChangedEventArgs e)
     {
         if(Tip==null)return;
+        if(IsLoaded&&!suggesting&&preferences.Automatic)preferences=preferences with{Automatic=false};
         ShowProfile();
     }
-    void LayersChanged(object sender,RoutedEventArgs e)=>ShowProfile();
+    void LayersChanged(object sender,RoutedEventArgs e){ShowProfile();SuggestProfile();}
     void ShowProfile()
     {
         if(Modes.SelectedItem is not Profile p)return;
@@ -193,20 +200,13 @@ public partial class MainWindow : Window
             _=>"Para jogos rápidos em Full HD, reserve mais de 11,5 Mbps de upload."
         };
     }
-    async void UpdateClick(object sender,RoutedEventArgs args)
+    void UpdateClick(object sender,RoutedEventArgs args)
     {
-        if(retry!=null||updating)return;
+        if(retry!=null||viewStop!=null||updating)return;
         updating=true;Sync();
         try{
-            ShowStatus(new("Consultando o GitHub…"));
-            var release=await Updates.Find();
-            if(release==null){ShowStatus(new("Você está na versão mais recente.",Updates.Label,Done:true));return;}
-            if(MessageBox.Show(this,$"Baixar {release.Tag} e reiniciar o ScreenShare?","Atualização disponível",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes){
-                ShowStatus(new("Atualização adiada."));return;
-            }
-            ShowStatus(new("Baixando e verificando a assinatura…"));
-            await Updates.Install(release);
-            Close();
+            var dialog=new UpdateWindow{Owner=this};
+            if(dialog.ShowDialog()==true)Close();
         }catch(Exception e){ShowStatus(new("Não foi possível atualizar.",e is Notice?e.Message:"Verifique a conexão, a pasta do aplicativo e a disponibilidade do GitHub.",Error:true));}
         finally{updating=false;Sync();}
     }
@@ -302,20 +302,29 @@ public partial class MainWindow : Window
         }catch(Notice error){ShowStatus(new(error.Message,Error:true));return;}
         var roomId=test?Room.NewId():ChooseRoom(false);
         if(roomId==null)return;
-        await RunChild(new(Modes.SelectedIndex,target,Audio.IsChecked==true,test,roomId,Layers.IsChecked==true));
+        await RunChild(new(Modes.SelectedIndex,target,Audio.IsChecked==true,test,roomId,Layers.IsChecked==true,
+            Approval:preferences.Approval,DirectLayers:preferences.DirectLayers,Detail:preferences.Detail,
+            AllowDirect:preferences.Approval&&preferences.AllowDirect&&Layers.IsChecked!=true));
     }
-    bool retryable;
+    bool retryable,compatibilityRetry;
     async Task<bool> RunChild(Request req){
         using var cancel=new CancellationTokenSource();
         retry=cancel;
         testing=req.Test;
+        estimates.Clear();observations=0;ResetMetrics();
         sessionRoomId=req.Test?null:req.RoomId;
         Monitor.BringIntoView();
         TimerLabel.Text="00:00:00";
         try{
             for(int i=0;i<4;i++){
-                retryable=false;
+                retryable=compatibilityRetry=false;
+                ResetMetrics();
                 if(await Attempt(req))return true;
+                if(compatibilityRetry&&!stopping&&req.Multi&&req.DirectLayers&&!req.Compatibility){
+                    req=req with {Compatibility=true,DirectLayers=false};
+                    ShowStatus(new("Alternando para o modo compatível","As três qualidades continuam disponíveis."));
+                    i--;continue;
+                }
                 if(!retryable||stopping||req.Test||i>=3)break;
                 ShowStatus(new($"Reconectando… tentativa {i+1} de 3","A sala mantém o mesmo link."));
                 await Task.Delay(1000<<i,cancel.Token);
@@ -323,15 +332,20 @@ public partial class MainWindow : Window
             return false;
         }catch(OperationCanceledException){ShowStatus(new("Encerrado"));return false;}
         finally{
+            EndObservation();
             ticker.Stop();elapsed.Reset();
             Badge.Text="Fora do ar";
-            sessionRoomId=null;
+            sessionRoomId=null;directSession=false;
             retry=null;link=null;stopping=false;Sync();Figures();
+            if(!closing&&!testing&&preferences.Automatic)SuggestProfile();
             if(closing)_=Dispatcher.BeginInvoke(Close);
         }
     }
     void ShowStatus(Status status)
     {
+        directSession=status.Direct;
+        ShowMetrics(status.Metrics);
+        ShowAudience(status);
         link=status.Link;
         if(status.Encoder is string name)EncoderLabel.Text=name+" · H.264";
         if(retry!=null){
@@ -358,7 +372,7 @@ public partial class MainWindow : Window
         bool final=false, ok=false;
         try {
             Sync();ShowStatus(new("Preparando a janela…"));
-            if(!req.Multi&&req.Backend==0&&!req.Compatibility)
+            if((!req.Multi||req.DirectLayers)&&req.Backend==0&&!req.Compatibility)
                 start.FileName=await Task.Run(EngineHost.Prepare);
             if(stopping)return false;
             if(!p.Start()) throw new IOException();
@@ -370,6 +384,10 @@ public partial class MainWindow : Window
             while(await p.StandardOutput.ReadLineAsync() is string line) {
                 if(!line.StartsWith("EVENT ")||stopping) continue;
                 var status=JsonSerializer.Deserialize<Status>(line[6..])!;
+                if(status.AdmissionId!=null){ShowGuest(status);continue;}
+                if(status.Error&&status.Detail=="gpu-unavailable"&&req.Multi&&req.DirectLayers){
+                    compatibilityRetry=true;final=true;continue;
+                }
                 ShowStatus(status);
                 final=status.Done||status.Error;
                 ok=status.Done;retryable=status.Retry;
@@ -377,6 +395,7 @@ public partial class MainWindow : Window
             await p.WaitForExitAsync();
             if(stopping) ShowStatus(new("Encerrado","A captura parou. Você pode selecionar outra janela."));
             else if(!final || p.ExitCode!=0 && ok) ShowStatus(new("O motor de vídeo foi encerrado.","Verifique o driver de vídeo e a pasta do aplicativo.",Error:true));
+            if(!stopping&&!final&&p.ExitCode!=0&&req.Multi&&req.DirectLayers)compatibilityRetry=true;
             return ok && p.ExitCode==0;
         } catch(Exception ex) {
             ShowStatus(new("Não foi possível executar o transmissor.","Confira os arquivos da pasta do aplicativo. "+ex.GetType().Name,Error:true));
@@ -384,6 +403,8 @@ public partial class MainWindow : Window
                 File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"exercise-error.log"),ex.ToString());
             return false;
         } finally {
+            guests.Clear();GateCard.Visibility=Audience.Visibility=Visibility.Collapsed;
+            if(trayIcon!=null)trayIcon.Text=TrayText;
             child=null;
         }
     }

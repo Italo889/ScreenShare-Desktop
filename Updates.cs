@@ -13,16 +13,19 @@ static class Updates
     const string Asset="ScreenShare.exe";
     const int Limit=180*1024*1024;
     static readonly Version Current=Assembly.GetExecutingAssembly().GetName().Version!;
-    internal static string Label=>$"{Current.Major}.{Current.Minor}.{Current.Build} beta {Current.Revision}";
-    internal record Release(string Tag,Version Number);
+    internal static string Format(Version v)=>$"{v.Major}.{v.Minor}.{v.Build} beta {v.Revision}";
+    internal static string Label=>Format(Current);
+    internal record Release(string Tag,Version Number,long Size=0);
+    internal readonly record struct Transfer(long Received,long? Total,bool Verifying=false);
     static readonly HttpClient Http=new(){Timeout=TimeSpan.FromMinutes(3)};
     static Updates(){Http.DefaultRequestHeaders.UserAgent.ParseAdd("ScreenShare-Desktop/"+Current);}
     internal static Version? Parse(string tag){
         var m=Regex.Match(tag,@"^v([0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4})-beta\.([0-9]{1,4})\z");
         return m.Success&&Version.TryParse(m.Groups[1].Value+"."+m.Groups[2].Value,out var v)?v:null;
     }
-    internal static async Task<Release?> Find(){
-        using var timeout=new CancellationTokenSource(15000);
+    internal static async Task<Release?> Find(CancellationToken cancel=default){
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        timeout.CancelAfter(15000);
         using var doc=JsonDocument.Parse(await Http.GetByteArrayAsync($"https://api.github.com/repos/{Repo}/releases?per_page=30",timeout.Token));
         Release? best=null;
         foreach(var item in doc.RootElement.EnumerateArray()){
@@ -30,25 +33,38 @@ static class Updates
             var tag=item.GetProperty("tag_name").GetString()??"";
             var v=Parse(tag);
             if(v==null||v<=(best?.Number??Current))continue;
-            var names=item.GetProperty("assets").EnumerateArray().Select(a=>a.GetProperty("name").GetString()).ToArray();
-            if(names.Contains(Asset)&&names.Contains(Asset+".sig"))best=new(tag,v);
+            long size=0;bool signed=false;
+            foreach(var asset in item.GetProperty("assets").EnumerateArray()){
+                if(asset.GetProperty("state").GetString()!="uploaded")continue;
+                var name=asset.GetProperty("name").GetString();
+                var length=asset.GetProperty("size").GetInt64();
+                if(name==Asset)size=length;
+                if(name==Asset+".sig"&&length==64)signed=true;
+            }
+            if(size is >0 and <=Limit&&signed)best=new(tag,v,size);
         }
         return best;
     }
     internal static async Task<int> CheckCli(){
         try{var r=await Find();Console.WriteLine(r?.Tag??"current");return r==null?0:10;}catch{return 1;}
     }
-    static async Task Download(string url,string dest,long limit){
-        using var ct=new CancellationTokenSource(TimeSpan.FromMinutes(4));
-        using var r=await Http.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,ct.Token);
+    static async Task Download(string url,string dest,long limit,CancellationToken cancel,IProgress<Transfer>? progress=null){
+        using var ct=CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        ct.CancelAfter(TimeSpan.FromMinutes(4));
+        using var r=await Http.GetAsync(url,HttpCompletionOption.ResponseHeadersRead,ct.Token).ConfigureAwait(false);
         r.EnsureSuccessStatusCode();
         if(r.Content.Headers.ContentLength>limit)throw new Notice("Tamanho inválido.");
-        using var input=await r.Content.ReadAsStreamAsync(ct.Token);
+        using var input=await r.Content.ReadAsStreamAsync(ct.Token).ConfigureAwait(false);
         await using var output=new FileStream(dest,FileMode.CreateNew,FileAccess.Write,FileShare.None);
         byte[] buffer=new byte[81920];int n;
-        while((n=await input.ReadAsync(buffer,ct.Token))!=0){
+        var clock=Stopwatch.StartNew();
+        while((n=await input.ReadAsync(buffer,ct.Token).ConfigureAwait(false))!=0){
             if(output.Length+n>limit)throw new Notice("Tamanho inválido.");
-            await output.WriteAsync(buffer.AsMemory(0,n),ct.Token);
+            await output.WriteAsync(buffer.AsMemory(0,n),ct.Token).ConfigureAwait(false);
+            if(progress!=null&&clock.ElapsedMilliseconds>=80){
+                progress.Report(new(output.Length,r.Content.Headers.ContentLength));
+                clock.Restart();
+            }
         }
     }
     static Version FileNumber(string path){
@@ -62,19 +78,27 @@ static class Updates
         if(!key.VerifyData(stream,File.ReadAllBytes(sig),HashAlgorithmName.SHA256)||FileNumber(file)!=expected)
             throw new Notice("Assinatura ou versão inválida. A versão atual foi preservada.");
     }
-    internal static async Task Install(Release release){
+    internal static async Task Install(Release release,IProgress<Transfer>? progress=null,CancellationToken cancel=default){
         if(release.Number<=Current||Parse(release.Tag)!=release.Number)throw new Notice("Versão inválida.");
         var dir=Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory,".update-"+Guid.NewGuid().ToString("N"))).FullName;
         var path=Path.Combine(dir,Asset);
         string url=$"https://github.com/{Repo}/releases/download/{release.Tag}/{Asset}";
-        await Download(url+".sig",path+".sig",128);
-        await Download(url,path,Limit);
-        using var locked=File.OpenRead(path);
-        Verify(path,path+".sig",release.Number);
-        var start=new ProcessStartInfo(path){UseShellExecute=false,WorkingDirectory=dir};
-        start.ArgumentList.Add("--apply");start.ArgumentList.Add(Environment.ProcessId.ToString());
-        start.ArgumentList.Add(Path.GetFileName(Environment.ProcessPath!));
-        if(Process.Start(start)==null)throw new Notice("Falha ao iniciar a atualização.");
+        try{
+            await Download(url+".sig",path+".sig",128,cancel);
+            await Download(url,path,Limit,cancel,progress);
+            using var locked=File.OpenRead(path);
+            progress?.Report(new(locked.Length,locked.Length,true));
+            await Task.Run(()=>Verify(path,path+".sig",release.Number),cancel);
+            cancel.ThrowIfCancellationRequested();
+            var start=new ProcessStartInfo(path){UseShellExecute=false,WorkingDirectory=dir};
+            start.ArgumentList.Add("--apply");start.ArgumentList.Add(Environment.ProcessId.ToString());
+            start.ArgumentList.Add(Path.GetFileName(Environment.ProcessPath!));
+            using var process=Process.Start(start)??throw new Notice("Falha ao iniciar a atualização.");
+        }catch{
+            try{File.Delete(path);File.Delete(path+".sig");Directory.Delete(dir);}
+            catch(Exception e)when(e is IOException or UnauthorizedAccessException){}
+            throw;
+        }
     }
     internal static int Apply(string[] args){
         try{
@@ -89,23 +113,27 @@ static class Updates
                 using var parent=Process.GetProcessById(int.Parse(args[1]));
                 if(!string.Equals(parent.MainModule?.FileName,dest,StringComparison.OrdinalIgnoreCase)||!parent.WaitForExit(20000))return 4;
             }catch(ArgumentException){}catch(InvalidOperationException){}
-            string temp=Path.Combine(dir.FullName,"ready.exe");
-            File.Copy(self,temp);
-            Verify(temp,self+".sig",Current);
-            string backup=dest+".bak";
-            File.Replace(temp,dest,backup);
-            try{
-                using var app=Process.Start(new ProcessStartInfo(dest){UseShellExecute=false,WorkingDirectory=dir.Parent.FullName});
-                if(app==null||app.WaitForExit(2000)&&app.ExitCode!=0)throw new IOException();
-            }catch{
-                File.Replace(backup,dest,null);
-                Process.Start(new ProcessStartInfo(dest){UseShellExecute=false,WorkingDirectory=dir.Parent.FullName});
-                throw;
-            }
+            ReplaceAndRestart(self,dest,Current,exe=>{
+                using var app=Process.Start(new ProcessStartInfo(exe){UseShellExecute=false,WorkingDirectory=dir.Parent.FullName});
+                return app!=null&&(!app.WaitForExit(2000)||app.ExitCode==0);
+            });
             return 0;
         }catch{
-            System.Windows.MessageBox.Show("Falha ao aplicar a atualização. Verifique a pasta de instalação.","ScreenShare");
             return 1;
+        }
+    }
+    internal static void ReplaceAndRestart(string source,string dest,Version expected,Func<string,bool> launch){
+        string temp=Path.Combine(Path.GetDirectoryName(source)!,"ready.exe");
+        File.Copy(source,temp);
+        Verify(temp,source+".sig",expected);
+        string backup=dest+".bak";
+        File.Replace(temp,dest,backup);
+        try{
+            if(!launch(dest))throw new IOException();
+        }catch{
+            File.Replace(backup,dest,null);
+            launch(dest);
+            throw;
         }
     }
 }

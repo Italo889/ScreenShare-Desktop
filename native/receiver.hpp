@@ -15,6 +15,7 @@ struct Receiver final:PeerConnectionObserver,VideoSinkInterface<VideoFrame>,Audi
         worker=webrtc::Thread::Create(),signal=webrtc::Thread::Create();
     scoped_refptr<PeerConnectionFactoryInterface> factory;
     scoped_refptr<P> pc;
+    std::shared_ptr<metrics::Store> stats=std::make_shared<metrics::Store>();
     scoped_refptr<VideoTrackInterface> video;
     scoped_refptr<AudioTrackInterface> audio;
     std::shared_ptr<DecodeState> decode;

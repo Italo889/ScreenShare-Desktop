@@ -17,7 +17,7 @@ record Profile(uint Width, uint Height, uint Fps, int Kbps, string Preset)
 }
 sealed class Notice(string message) : Exception(message);
 
-sealed class Engine : IDisposable
+sealed partial class Engine : IDisposable
 {
     static string Root => CaptureBundle.Root;
     public static string Bin => Path.Combine(Root,"bin","64bit");
@@ -38,7 +38,7 @@ sealed class Engine : IDisposable
         if ((!File.Exists(dll) || obs_open_module(out var module,dll.Replace('\\','/'),data.Replace('\\','/'))!=0 ||
             !obs_init_module(module)) && required) throw new Notice($"Verifique o módulo {name} do OBS.");
     }
-    public void Prepare(Profile p, string? window, bool withAudio, bool direct)
+    public void Prepare(Profile p, string? window, bool withAudio, bool direct,bool detail=false)
     {
         Directory.SetCurrentDirectory(Bin);
         obs_add_data_path(Path.Combine(Root,"data","libobs").Replace('\\','/'));
@@ -65,19 +65,30 @@ sealed class Engine : IDisposable
         var latest=Marshal.PtrToStringUTF8(obs_get_latest_input_type_id(input)) ?? input;
         object sourceData = window==null ? new {width=p.Width,height=p.Height,color=0xffb26835u}
             : new {window, method=2, priority=0, cursor=true, client_area=true, capture_audio=withAudio, force_sdr=true};
+#if LAYER_BENCH
+        if(window==null&&Motion){
+            latest=Marshal.PtrToStringUTF8(obs_get_latest_input_type_id("image_source"))??"image_source";
+            sourceData=new {file=Pattern((int)p.Width,(int)p.Height),unload=false};
+        }
+#endif
         source=Check(With(sourceData,d=>obs_source_create(latest,"Janela",d,0)),"a captura");
         scene=Check(obs_scene_create("Transmissão"),"a cena");
         var item=Check(obs_scene_add(scene,source),"a janela selecionada");
         var size=new Vec2 { X=p.Width,Y=p.Height };
         obs_sceneitem_set_bounds_type(item,2);
-        if(window!=null)obs_sceneitem_set_scale_filter(item,2); // OBS_SCALE_BICUBIC for resized windows
+        // Lanczos only when downsampling a larger source. Never sharpen a 1:1 capture.
+        if(window!=null)obs_sceneitem_set_scale_filter(item,detail&&obs_source_get_width(source)>p.Width?4:2);
         obs_sceneitem_set_bounds_alignment(item,0);
         obs_sceneitem_set_bounds(item,ref size);
+#if LAYER_BENCH
+        if(window==null&&Motion)Pan(item,p);
+#endif
         obs_set_output_source(0,obs_scene_get_source(scene));
 
     }
-    public void TryDirect(Profile p,bool local)
+    public void TryDirect(Profile p,bool local,bool multi=false,bool detail=false)
     {
+        if(multi&&!Transport.HasDirectLayers)return;
         // Use the adapter actually rendering the scene. Hybrid notebooks can
         // enumerate a discrete GPU even when OBS is running on the iGPU.
         var (id,backend)=adapter switch {
@@ -94,16 +105,37 @@ sealed class Engine : IDisposable
         bool light=p.Height<=720 || Environment.ProcessorCount<=6 ||
             GC.GetGCMemoryInfo().TotalAvailableMemoryBytes<8L*1024*1024*1024;
         int bitrate=local?p.Kbps:Math.Min(p.Kbps,p.Height==1080?6400:4500);
-        var settings=new {
+        if(multi&&!local)bitrate=Math.Min(bitrate,p.Height==1080?4400:3900);
+        // OBS reconfigures the rate, but keeps the initial VBV size (bits).
+        // Size against the profile ceiling, including when starting below it.
+        string EncoderOptions(int kbps,bool primary){
+            if(!multi||backend!=1)return "";
+#if LAYER_BENCH
+            if(Environment.GetCommandLineArgs().Contains("--original-vbv"))return "";
+#endif
+            int windowMs=primary?(p.Fps==60?100:150):150;
+            return $"vbvBufferSize={(primary?p.Kbps:kbps)*windowMs}";
+        }
+        object Settings(int bitrate,bool primary)=>new {
             bitrate,max_bitrate=bitrate,rate_control=backend==1?"cbr":"CBR",
+            opts=EncoderOptions(bitrate,primary),
             profile=backend==2?"constrained_baseline":"baseline",keyint_sec=2,
             bf=0,bframes=0,lookahead=false,repeat_headers=true,
-            preset=backend==1?(light?"p3":"p4"):(light?"speed":"balanced"),
-            tune="ull",multipass="disabled",adaptive_quantization=false,
+            preset=backend==1?(!primary||light?"p3":"p4"):(!primary||light?"speed":"balanced"),
+            tune="ull",multipass="disabled",adaptive_quantization=detail&&primary&&backend==1&&!light,
             latency="ultra-low",target_usage=light?"TU6":"TU4"
         };
-        Texture=With(settings,data=>Transport.TryTexture(Bin,id,data,(int)p.Width,(int)p.Height,
-            bitrate*1000,p.Kbps*1000,backend))!=0;
+        if(!multi){
+            Texture=With(Settings(bitrate,true),data=>Transport.TryTexture(Bin,id,data,(int)p.Width,(int)p.Height,
+                bitrate*1000,p.Kbps*1000,backend))!=0;
+            return;
+        }
+        var cfg=new Transport.Config {Width=(int)p.Width,Height=(int)p.Height,Fps=(int)p.Fps,
+            Cap=p.Kbps*1000,Multi=1,Backend=backend};
+        Texture=With(Settings(bitrate,true),high=>
+            With(Settings(p.Height==1080?2500:1300,false),middle=>
+            With(Settings(p.Height==1080?700:400,false),low=>
+            Transport.TryTextureLayers(Bin,id,high,middle,low,cfg,bitrate*1000))))!=0;
     }
     public bool HasSource => source!=0 && obs_source_get_width(source)>0 && obs_source_get_height(source)>0;
     public void Attach()
@@ -138,6 +170,9 @@ sealed class Engine : IDisposable
     {
         if(!initialized)return;
         initialized=false;
+#if LAYER_BENCH
+        if(panTick!=null)obs_remove_tick_callback(panTick,0);
+#endif
         if(attached){
             if(!Texture)obs_remove_raw_video_callback(Transport.Picture,0);
             obs_remove_raw_audio_callback(0,Transport.Sound,0);

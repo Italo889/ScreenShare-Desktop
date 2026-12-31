@@ -162,6 +162,8 @@
    <Grid MaxWidth="1260">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <DockPanel>
+    <Button x:Name="PreferencesButton" DockPanel.Dock="Right" Height="37" Width="38" Padding="9,0,0,0" Margin="8,0,0,0" Tag="&#xE713;" ToolTip="Preferências e atalhos" AutomationProperties.Name="Preferências e atalhos" Click="OpenPreferences"/>
+    <Button x:Name="StatsButton" DockPanel.Dock="Right" Height="37" Width="38" Padding="9,0,0,0" Margin="8,0,0,0" Tag="&#xE9D9;" ToolTip="Estatísticas" AutomationProperties.Name="Estatísticas" Click="OpenMetrics"/>
     <Button x:Name="Update" DockPanel.Dock="Right" Height="37" Tag="&#xE895;" Content="Buscar atualizações" FontSize="13" Click="UpdateClick"/>
     <Image x:Name="BrandMark" Width="37" Height="37" Margin="0,0,11,0" RenderOptions.BitmapScalingMode="HighQuality"/>
     <TextBlock FontWeight="SemiBold" FontSize="21" VerticalAlignment="Center">ScreenShare <Run Foreground="#B499FF">P2P</Run></TextBlock>
@@ -210,9 +212,20 @@
            </Border>
           </DockPanel>
           <StackPanel VerticalAlignment="Bottom" Margin="3,46,3,2">
+           <TextBlock x:Name="Audience" Visibility="Collapsed" Margin="0,0,0,6" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="#E2D6FF"/>
            <TextBlock x:Name="State" Text="Aguardando uma janela" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
            <TextBlock x:Name="Details" Text="Escolha um jogo ou aplicativo para transmitir." Foreground="#E4E0F1" FontSize="14" TextWrapping="Wrap" Margin="0,5,0,0"/>
           </StackPanel>
+          <Border x:Name="GateCard" Visibility="Collapsed" VerticalAlignment="Top" Margin="0,42,0,0" Padding="12,9" CornerRadius="10" Background="#FB1C1A2A" BorderThickness="1" BorderBrush="#8760DC">
+           <DockPanel>
+            <Button DockPanel.Dock="Right" Content="Recusar" Height="34" Padding="4,0,9,0" FontSize="13" Click="RejectGuest"/>
+            <Button x:Name="AllowEntry" DockPanel.Dock="Right" Content="Permitir" Height="34" Padding="4,0,9,0" FontSize="13" Margin="6,0" Background="{StaticResource Primary}" Click="AllowGuest"/>
+            <StackPanel>
+             <TextBlock x:Name="GateTitle" FontSize="12" Foreground="#D0BAFF"/>
+             <TextBlock x:Name="GuestName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+            </StackPanel>
+           </DockPanel>
+          </Border>
          </Grid>
         </Border>
        </Border>
@@ -400,9 +413,11 @@
    </Grid>
    <Border Grid.Row="1" Background="#171720" Padding="12,10" x:Name="PlayerBar">
     <DockPanel>
-     <Button DockPanel.Dock="Right" Click="LeaveRoom" Height="38" Tag="&#xE8BB;" Content="Sair" Margin="8,0,0,0"/>
+     <Button x:Name="LeaveButton" DockPanel.Dock="Right" Click="LeaveRoom" Height="38" Tag="&#xE8BB;" Content="Sair" Margin="8,0,0,0" ToolTip="Sair da sala" AutomationProperties.Name="Sair da sala"/>
      <Button DockPanel.Dock="Right" Click="FullClick" Height="38" Tag="&#xE740;" Content="" Width="42" Padding="9,0,0,0"
-       ToolTip="Tela cheia (F11)" AutomationProperties.Name="Tela cheia" Margin="8,0,0,0"/>
+       ToolTip="Tela cheia" AutomationProperties.Name="Tela cheia" Margin="8,0,0,0"/>
+     <Button DockPanel.Dock="Right" Click="FloatClick" Height="38" Tag="&#xE8A7;" Content="" Width="42" Padding="9,0,0,0"
+       ToolTip="Janela flutuante" AutomationProperties.Name="Janela flutuante" Margin="8,0,0,0"/>
      <TextBlock DockPanel.Dock="Right" x:Name="SingleQuality" VerticalAlignment="Center" Margin="4,0" Foreground="#C9C5DC" FontSize="13" Text="Original" ToolTip="Uma única qualidade disponível"/>
      <Grid DockPanel.Dock="Right">
       <ComboBox x:Name="WatchQuality" Width="161" Height="38" Foreground="White" IsEnabled="False" SelectionChanged="QualityChanged"
@@ -452,6 +467,11 @@
      <TextBlock x:Name="WatchInfo" FontSize="13" Foreground="#DAD3F3" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="6,0,12,0"/>
     </DockPanel>
    </Border>
+   <DockPanel Grid.Row="1" x:Name="FloatBar" Visibility="Collapsed" Background="#191923" LastChildFill="False">
+    <Button Content="Voltar" Tag="&#xE8A7;" Height="32" FontSize="12" Click="FloatClick" ToolTip="Voltar (Esc)"/>
+    <Button Content="Sair" Tag="&#xE8BB;" Height="32" FontSize="12" DockPanel.Dock="Right" Click="LeaveRoom"/>
+    <Button Content="" Tag="{Binding Tag,ElementName=SoundToggle}" DockPanel.Dock="Right" Height="32" Width="40" Padding="9,0,0,0" Click="MuteClick" AutomationProperties.Name="Silenciar ou ativar som" ToolTip="{Binding ToolTip,ElementName=SoundToggle}"/>
+   </DockPanel>
   </Grid>
   <Border x:Name="FootBar" Grid.Row="2" BorderBrush="#282834" BorderThickness="0,1,0,0" Padding="24,15">
    <DockPanel MaxWidth="1260">

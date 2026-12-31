@@ -36,10 +36,7 @@ public partial class MainWindow
         Eco.IsChecked=Modes.SelectedIndex<2;
         WatchQuality.ItemsSource=new[]{"Automática","Alta","Média","Econômica"};
         WatchQuality.SelectedIndex=0;
-        PreviewKeyDown+=(_,e)=>{
-            if(viewStop==null)return;
-            if(e.Key==Key.F11||fullscreen&&e.Key==Key.Escape){ToggleFull();e.Handled=true;}
-        };
+        PreviewKeyDown+=Shortcut;
     }
     void SelectWatch(object sender,RoutedEventArgs e)=>SelectPage(true);
     void SelectCast(object sender,RoutedEventArgs e)=>SelectPage(false);
@@ -92,11 +89,15 @@ public partial class MainWindow
         }
     }
     void QualityChanged(object sender,SelectionChangedEventArgs e){
-        if(watching!=null)watching.Quality=WatchQuality.SelectedIndex;
+        if(watching!=null){
+            watching.Quality=WatchQuality.SelectedIndex;
+            preferredLayer=WatchQuality.SelectedIndex;
+        }
     }
     void VideoClick(object sender,MouseButtonEventArgs e){if(e.ClickCount==2)ToggleFull();}
     void FullClick(object sender,RoutedEventArgs e)=>ToggleFull();
     void ToggleFull(){
+        if(floating){ToggleFloat();return;}
         fullscreen=!fullscreen;
         if(fullscreen){
             oldState=WindowState;
@@ -115,6 +116,7 @@ public partial class MainWindow
         Grid.SetRowSpan(WatchScreen,fullscreen?3:2);
     }
     void PlayerMessage(string text){
+        viewerMeter=new VideoMeter();lastPoll=0;
         nativeView.Visibility=Visibility.Hidden;
         directDisplay=false;
         WatchStatus.Text=text;
@@ -133,6 +135,10 @@ public partial class MainWindow
         }
         if(room.Player==0||room.Paused||WindowState==WindowState.Minimized)return;
         var now=Stopwatch.GetTimestamp();
+        if(lastPoll==0||Stopwatch.GetElapsedTime(lastPoll,now).TotalSeconds>=1){
+            lastPoll=now;
+            ShowMetrics(viewerMeter.Poll(room.Player,room.Direct?"Espectador P2P":"Espectador SFU"));
+        }
         bool eco=Eco.IsChecked==true;
         if(!softwareOnly&&nativeView.Handle!=0){
             var state=Transport.ViewDisplay(room.Player,nativeView.Handle,eco?1:0,out var total,out var sourceWidth,out var sourceHeight);
@@ -202,6 +208,7 @@ public partial class MainWindow
         }
         RoomError.Visibility=Visibility.Collapsed;
         using var cancel=new CancellationTokenSource();
+        ResetMetrics();
         softwareOnly=forceSoftware;
         viewStop=cancel;
         WatchLobby.Visibility=FootBar.Visibility=Visibility.Collapsed;
@@ -209,7 +216,7 @@ public partial class MainWindow
         WatchQuality.IsEnabled=false;
         WatchQuality.Visibility=Visibility.Collapsed;
         SingleQuality.Visibility=Visibility.Visible;
-        WatchQuality.SelectedIndex=Eco.IsChecked==true?2:0;
+        WatchQuality.SelectedIndex=preferredLayer??(Eco.IsChecked==true?2:0);
         WatchQuality.ToolTip="A seleção depende das camadas disponíveis na sala.";
         Sync();
         CompositionTarget.Rendering+=RenderVideo;
@@ -225,7 +232,7 @@ public partial class MainWindow
                     PlayerMessage(attempt==0?"Entrando na sala…":$"Reconectando… tentativa {attempt} de 3");
                     if(attempt>0)await Task.Delay(1000<<(attempt-1),cancel.Token);
                     await using var room=new Room(Profile.All[0],code,false,viewer:true,testPort:localPort,ticket:ticket){
-                        ForceCpu=softwareOnly||cpuDecode,Quality=WatchQuality.SelectedIndex,Volume=Volume.Value/100,Message=PlayerMessage
+                        DisplayName=preferences.Alias,ForceCpu=softwareOnly||cpuDecode,Quality=WatchQuality.SelectedIndex,Volume=Volume.Value/100,Message=PlayerMessage
                     };
                     watching=room;
                     await room.WatchVideo(cancel.Token);
@@ -247,6 +254,7 @@ public partial class MainWindow
             nativeView.Visibility=Visibility.Hidden;
             watching=null;viewStop=null;
             Picture.Source=surface=null;
+            if(floating)ToggleFloat();
             if(fullscreen)ToggleFull();
             WatchScreen.Visibility=Visibility.Collapsed;
             WatchLobby.Visibility=FootBar.Visibility=Visibility.Visible;

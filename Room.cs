@@ -65,7 +65,7 @@ sealed partial class Room : IAsyncDisposable
         await socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(msg).AsMemory(),WebSocketMessageType.Text,true,ct);
     async Task<JsonElement> Receive(CancellationToken ct)
     {
-        var buffer=new byte[viewer?98304:32768]; int n=0;
+        var buffer=new byte[viewer||Direct?98304:32768]; int n=0;
         while(n<buffer.Length) {
             var result=await socket.ReceiveAsync(buffer.AsMemory(n),ct);
             if(result.MessageType!=WebSocketMessageType.Text) break;
@@ -75,20 +75,50 @@ sealed partial class Room : IAsyncDisposable
         throw new WebSocketException(WebSocketError.ConnectionClosedPrematurely);
     }
     const string Quota="SFU indisponível ou cota atingida. A versão web oferece P2P.";
-    public async Task Connect(CancellationToken ct)
+    long remaining=-1;
+    public double? Remaining {
+        get { long n=Interlocked.Read(ref remaining);return n>=0?n:null; }
+    }
+    void ReadQuota(JsonElement data){
+        if(!data.TryGetProperty("usage",out var usage)||usage.ValueKind!=JsonValueKind.Object)return;
+        double? Number(string name)=>usage.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.Number
+            &&value.TryGetDouble(out var n)&&double.IsFinite(n)?n:null;
+        if(Number("dailyRemainingSeconds") is not double seconds)return;
+        if(Number("ipDailyLimitSeconds") is double limit && Number("ipSeconds") is double spent)
+            seconds=Math.Min(seconds,limit-spent);
+        Interlocked.Exchange(ref remaining,(long)Math.Clamp(seconds,0,86400));
+    }
+    public async Task Decide(Decision decision,CancellationToken ct){
+        using var deadline=CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(5000);
+        bool allow=decision.Allow&&(!Direct||directPeer==null&&Environment.TickCount64>=reservedUntil);
+        if(Direct&&allow)reservedUntil=Environment.TickCount64+4000;
+        await Send(new {type="admission",requestId=decision.Id,allow},deadline.Token);
+    }
+    public async Task Connect(CancellationToken ct,bool approval=false,bool allowDirect=false)
     {
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(16000);
         await socket.ConnectAsync(ws,timeout.Token);
-        await Send(new {type="join", role="broadcaster",peerId,presetKey=profile.Preset},timeout.Token);
+        await Send(new {type="join", role="broadcaster",peerId,presetKey=profile.Preset,approval},timeout.Token);
         var joined=await Receive(timeout.Token);
         if(Value(joined,"code")=="not-owner")throw new Notice("Esta sala pertence a outro dispositivo. Clique em Novo link.");
         if(Value(joined,"code")=="rate-limited")throw new Notice("Limite de novas salas atingido. Aguarde um minuto.");
         if(joined.GetProperty("type").GetString()!="joined") throw new Notice("A Cloudflare recusou a entrada na sala.");
-        if(joined.GetProperty("transportMode").GetString()!="sfu") throw new Notice(Quota);
+        if(approval&&(!joined.TryGetProperty("approval",out var gate)||gate.ValueKind!=JsonValueKind.True))
+            throw new Notice("A sala ainda não aceita aprovação de entrada. A transmissão foi cancelada.");
+        directAllowed=allowDirect&&approval&&!simulcast;
+        if(Value(joined,"transportMode")!="sfu"){
+            if(!directAllowed||Value(joined,"transportMode")!="p2p"||!QuotaReason(Value(joined,"transportReason")))
+                throw new Notice(Quota);
+            Direct=true;
+        }
+        ReadQuota(joined);
         foreach(var id in joined.GetProperty("viewerIds").EnumerateArray()) viewers.Add(id.GetString()!);
         count=viewers.Count;
+        if(Direct&&count!=0)throw new Notice("A sala não confirmou a aprovação individual.");
         reader=Watch();
+        if(Direct)return;
         var session=await Call("create-session",null,timeout.Token);
         sessionId=session.GetProperty("sessionId").GetString() ?? throw new Notice("Sessão SFU ausente.");
     }
@@ -97,9 +127,31 @@ sealed partial class Room : IAsyncDisposable
         while(true) {
             var msg=await Receive(stop.Token);
             switch(msg.GetProperty("type").GetString()) {
-                case "viewer-joined": viewers.Add(msg.GetProperty("peerId").GetString()!); break;
-                case "viewer-left": viewers.Remove(msg.GetProperty("peerId").GetString()!); break;
-                case "transport-mode" when msg.GetProperty("mode").GetString()=="p2p": throw new Notice(Quota);
+                case "usage-status":ReadQuota(msg);break;
+                case "admission-request":case "admission-closed":
+                    Program.Report(new("",AdmissionId:Value(msg,"requestId"),Guest:Value(msg,"displayName")));break;
+                case "viewer-joined":
+                    var joinedPeer=msg.GetProperty("peerId").GetString()!;
+                    if(Direct){
+                        if(directPeer!=null)throw new RestartRoom();
+                        directPeer=joinedPeer;
+                    }
+                    viewers.Add(joinedPeer);break;
+                case "viewer-left":
+                    var leaving=msg.GetProperty("peerId").GetString()!;
+                    viewers.Remove(leaving);
+                    if(Direct&&leaving==directPeer)throw new RestartRoom();
+                    break;
+                case "transport-mode":
+                    if(Direct&&Value(msg,"mode")=="sfu")throw new RestartRoom();
+                    if(!Direct&&Value(msg,"mode")=="p2p"){
+                        if(directAllowed&&QuotaReason(Value(msg,"reason")))throw new RestartRoom();
+                        throw new Notice(Quota);
+                    }
+                    break;
+                case "answer":case "ice":
+                    if(Direct)AcceptDirect(msg);
+                    break;
                 case "error": throw new Notice("A sinalização da sala falhou. Tente novamente.");
             }
             count=viewers.Count;
@@ -117,6 +169,7 @@ sealed partial class Room : IAsyncDisposable
     }
     public async Task<string> Answer(string offer,CancellationToken ct)
     {
+        if(Direct)return await DirectAnswer(offer,ct);
         var list=new List<Track>();
         string? kind=null;
         foreach(string line in offer.Split('\n',StringSplitOptions.TrimEntries)) {

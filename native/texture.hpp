@@ -10,6 +10,8 @@
 #include <chrono>
 #include <memory>
 #include <vector>
+#include <array>
+#include <deque>
 #include "api/make_ref_counted.h"
 #include "api/video/video_frame.h"
 #include "api/video/encoded_image.h"
@@ -61,6 +63,10 @@ struct Obs {
     FN(void,obs_output_set_video_encoder,void*,void*);
     FN(void*,obs_video_encoder_create,const char*,const char*,void*,void*);
     FN(void,obs_encoder_set_video,void*,void*);
+    FN(void*,obs_encoder_video,void*);
+    FN(void,obs_encoder_set_scaled_size,void*,uint32_t,uint32_t);
+    FN(void,obs_encoder_set_gpu_scale_type,void*,int);
+    FN(bool,obs_encoder_set_frame_rate_divisor,void*,uint32_t);
     FN(bool,obs_encoder_video_tex_active,void*,int);
     FN(uint32_t,obs_encoder_get_caps,void*);
     FN(void,obs_encoder_release,void*);
@@ -91,6 +97,7 @@ public:
     int w,h;
     uint64_t sequence;
     bool key;
+    std::array<webrtc::scoped_refptr<Unit>,2> lower;
     webrtc::scoped_refptr<webrtc::EncodedImageBuffer> bytes;
     Unit(int width,int height,uint64_t seq,bool idr):w(width),h(height),sequence(seq),key(idr){}
     int width()const override{return w;}
@@ -117,20 +124,21 @@ struct Bridge {
     int width=0,height=0,rate=0,cap=0;
     std::mutex mutex;
     std::condition_variable ready;
-    bool receiving=false,failed=false;
+    bool receiving=false,failed=false,validated=false;
     uint64_t serial=0;
     std::vector<uint8_t> headers;
     webrtc::scoped_refptr<Unit> first;
     std::atomic<bool> active{false},requestKey{false};
     std::atomic<int> goal{0};
     int64_t changed=0,lastKey=0,upSince=0;
+    std::atomic<int64_t> receivedKey{0};
     static bool start(void* out){
         auto& obs=api();
         return obs.obs_output_can_begin_data_capture(out,0)&&obs.obs_output_initialize_encoders(out,0)
             &&obs.obs_output_begin_data_capture(out,0);
     }
     static void stop(void* out,uint64_t){api().obs_output_end_data_capture(out);}
-    static void encoded(void*,Packet* p);
+    template<int index> static void encoded(void*,Packet* p);
     void accept(Packet* p){
         std::unique_lock lock(mutex);
         if(!receiving)return;
@@ -139,7 +147,8 @@ struct Bridge {
         const int flags=nals(p->data,p->size);
         if(!(flags&((1<<1)|(1<<5))))throw std::runtime_error("not Annex B");
         const bool key=(flags&(1<<5))!=0;
-        if(!key&&!first)return;
+        if(key){receivedKey=webrtc::TimeMillis();requestKey=false;}
+        if(!key&&!first&&!validated)return;
         size_t prefix=0;
         if(key && (flags&384)!=384){
             if(headers.empty()){
@@ -154,7 +163,7 @@ struct Bridge {
         unit->bytes=webrtc::EncodedImageBuffer::Create(p->size+prefix);
         if(prefix)std::memcpy(unit->bytes->data(),headers.data(),prefix);
         std::memcpy(unit->bytes->data()+prefix,p->data,p->size);
-        if(!first){first=unit;ready.notify_one();}
+        if(!validated&&!first){first=unit;ready.notify_one();}
         if(active.load()&&deliver)deliver(std::move(unit));
     }
     void close(){
@@ -194,27 +203,39 @@ struct Bridge {
         av.packetFree(&pkt);av.frameFree(&pic);av.freeContext(&ctx);
         return ok;
     }
-    bool open(const wchar_t* bin,const char* id,void* settings,int w,int h,int bps,int maxRate){
+    template<int index=0>
+    bool open(const wchar_t* bin,const char* id,void* settings,int w,int h,int bps,int maxRate,int divisor=1){
         auto& obs=api();
+        static constexpr const char* ids[]={"screenshare_texture","screenshare_middle","screenshare_low"};
         static const Output info{
-            "screenshare_texture",5,[](void*){return "ScreenShare H264";},
-            [](void*,void* out){return out;},[](void*){},start,stop,nullptr,nullptr,encoded
+            ids[index],5,[](void*){return "ScreenShare H264";},
+            [](void*,void* out){return out;},[](void*){},start,stop,nullptr,nullptr,encoded<index>
         };
         obs.obs_register_output_s(&info,sizeof(info));
         width=w;height=h;rate=goal=bps;cap=maxRate;
-        encoder=obs.obs_video_encoder_create(id,"ScreenShare H264",settings,nullptr);
+        encoder=obs.obs_video_encoder_create(id,info.id,settings,nullptr);
         if(!encoder || (obs.obs_encoder_get_caps(encoder)&6)!=6)return false;
         auto video=obs.obs_get_video();
         obs.obs_encoder_set_video(encoder,video);
+        if constexpr(index!=0){
+            obs.obs_encoder_set_scaled_size(encoder,w,h);
+            obs.obs_encoder_set_gpu_scale_type(encoder,2); // OBS_SCALE_BICUBIC
+            if(divisor>1&&!obs.obs_encoder_set_frame_rate_divisor(encoder,divisor))return false;
+        }
         if(!obs.obs_encoder_video_tex_active(encoder,2))return false;
-        output=obs.obs_output_create(info.id,"ScreenShare Video",nullptr,nullptr);
+        output=obs.obs_output_create(info.id,info.id,nullptr,nullptr);
         if(!output)return false;
         obs.obs_output_set_video_encoder(output,encoder);
         {std::lock_guard lock(mutex);receiving=true;}
         if(!obs.obs_output_start(output))return false;
-        // In this isolated process there is one video consumer. libobs may
+        // There should be no raw video consumer in this process. libobs may
         // reroute to a RAM encoder while keeping the original ID and flags.
         if(obs.video_output_active(video))throw std::runtime_error("OBS requested raw video");
+        if constexpr(index!=0){
+            auto actual=obs.obs_encoder_video(encoder);
+            if(!actual||obs.video_output_active(actual)||!obs.obs_encoder_video_tex_active(encoder,2))
+                throw std::runtime_error("OBS requested raw scaled video");
+        }
         std::unique_lock lock(mutex);
         ready.wait_for(lock,std::chrono::seconds(3),[this]{return first||failed;});
         auto idr=first;
@@ -223,6 +244,7 @@ struct Bridge {
         AvLib av(bin);
         if(!decodes(av,*idr))throw std::runtime_error("H264 profile or IDR decode failed");
         fprintf(stderr,"Texture ok: %s raw=0 H264 decoded %dx%d\n",id,w,h);
+        {std::lock_guard guard(mutex);if(failed)return false;validated=true;first=nullptr;}
         active=true;
         return true;
     }
@@ -233,7 +255,7 @@ struct Bridge {
         if(target<=rate*1.04)upSince=0;else if(!upSince)upSince=now;
         const bool up=upSince&&now-upSince>=300&&now-changed>=480;
         const bool down=target<rate*.94;
-        if(!down&&!up&&(!requestKey.load()||now-lastKey<700))return;
+        if(!down&&!up&&(!requestKey.load()||now-lastKey<700||now-receivedKey.load()<350))return;
         if(down||up)rate=std::min(target,rate+1800000);
         requestKey=false;lastKey=changed=now;upSince=0;
         auto& obs=api();void* data=obs.obs_data_create();
@@ -244,14 +266,47 @@ struct Bridge {
             obs.obs_data_release(data);
         }
     }
+    bool healthy(){
+        std::lock_guard guard(mutex);
+        return !failed&&receiving;
+    }
 };
-inline Bridge bridge;
-inline void Bridge::encoded(void*,Packet* p){
-    try{bridge.accept(p);}
+inline Bridge bridge,middle,low;
+inline Bridge& streamAt(int index){return index==0?bridge:index==1?middle:low;}
+template<int index> void Bridge::encoded(void*,Packet* p){
+    auto& channel=streamAt(index);
+    try{channel.accept(p);}
     catch(const std::exception& ex){
-        std::lock_guard lock(bridge.mutex);
-        if(!bridge.failed)fprintf(stderr,"Texture: %s\n",ex.what());
-        bridge.failed=true;bridge.receiving=false;bridge.ready.notify_one();
+        std::lock_guard lock(channel.mutex);
+        if(!channel.failed)fprintf(stderr,"Texture %d: %s\n",index,ex.what());
+        channel.failed=true;channel.receiving=false;channel.ready.notify_one();
     }
 }
+// Encoders can finish on different threads. Only compressed packets are queued.
+struct Pairing {
+    std::mutex lock;
+    std::array<std::deque<webrtc::scoped_refptr<Unit>>,2> queues;
+    void add(int i,webrtc::scoped_refptr<Unit> u){
+        std::lock_guard guard(lock);
+        auto& q=queues[i];
+        if(u->key)q.clear();
+        if(q.size()>=2)q.pop_front();
+        q.push_back(std::move(u));
+    }
+    void attach(Unit& high){
+        std::lock_guard guard(lock);
+        for(int i=0;i<2;++i){
+            auto& q=queues[i];
+            if(q.empty())continue;
+            high.lower[i]=std::move(q.front());
+            q.pop_front();
+        }
+    }
+    void reset(){std::lock_guard guard(lock);for(auto& q:queues)q.clear();}
+};
+inline Pairing pairing;
+inline void closeAll(){
+    bridge.close();middle.close();low.close();pairing.reset();
+}
+inline bool multi(){return middle.active&&low.active;}
 }

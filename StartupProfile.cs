@@ -7,6 +7,17 @@ namespace ScreenShare;
 internal static class StartupProfile
 {
     const long GiB=1L<<30;
+    // Leave headroom for audio, transport overhead and other applications.
+    // The optional estimate is from WebRTC, never a synthetic upload test.
+    internal static int Fit(int hardware,int availableKbps,bool layers){
+        if(availableKbps<=0)return hardware;
+        ReadOnlySpan<int> main=[3200,6000,8000,11500];
+        for(int mode=hardware;mode>0;mode--){
+            var cost=main[mode]+160+(layers?(mode<2?1700:3200):0);
+            if(cost*1.15<=availableKbps)return mode;
+        }
+        return 0;
+    }
     internal static int Select(long ram,int threads,long? dedicated)
     {
         if(threads<=4 || ram<6*GiB || (dedicated<=2*GiB && ram<12*GiB))return 0;

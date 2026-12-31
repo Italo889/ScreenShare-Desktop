@@ -4,13 +4,14 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <DefineConstants Condition="'$(LocalWatch)'=='true'">$(DefineConstants);LOCAL_WATCH</DefineConstants>
+    <DefineConstants Condition="'$(LayerBench)'=='true'">$(DefineConstants);LAYER_BENCH</DefineConstants>
     <UseWPF>true</UseWPF>
     <PlatformTarget>x64</PlatformTarget>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Version>0.1.0-beta.6</Version>
-    <FileVersion>0.1.0.6</FileVersion>
-    <AssemblyVersion>0.1.0.6</AssemblyVersion>
+    <Version>0.1.0-beta.7</Version>
+    <FileVersion>0.1.0.7</FileVersion>
+    <AssemblyVersion>0.1.0.7</AssemblyVersion>
     <ApplicationIcon>Assets\ScreenShare.ico</ApplicationIcon>
     <Product>ScreenShare Desktop</Product>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
@@ -22,9 +23,12 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);.work/**;dist/**;tests/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="tests/Motion.cs" Condition="'$(LayerBench)'=='true'"/>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <Resource Include="Assets\ScreenShare.ico"/>
     <EmbeddedResource Include=".work/capture.zip" LogicalName="capture.zip"/>
-    <EmbeddedResource Include=".work/Transport.dll" LogicalName="Transport.dll" />
+    <EmbeddedResource Include=".work/Transport.dll" LogicalName="Transport.dll" Condition="'$(LayerLoop)'!='true'"/>
+    <EmbeddedResource Include=".work/LoopTransport.dll" LogicalName="Transport.dll" Condition="'$(LayerLoop)'=='true'"/>
     <EmbeddedResource Include="WEBRTC-NOTICE.txt" LogicalName="WEBRTC-NOTICE.txt" />
     <EmbeddedResource Include="LICENSE;DOTNET-LICENSE.txt;DOTNET-NOTICES.txt" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>

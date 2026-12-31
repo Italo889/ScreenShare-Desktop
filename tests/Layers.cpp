@@ -53,6 +53,72 @@ static bool testCompressed(AvLib& api){
     enc.Release();
     return !stats.failed&&sink.timestamps==std::vector<uint32_t>{1500,3000,9000,10500};
 }
+static bool testDirectLayers(AvLib& api){
+    Counters stats;
+    stats.texture=true;stats.textureMulti=true;stats.firstViewerMs=TimeMillis()-30000;
+    RtcEncoder enc(api,stats,11500000);
+    Sink sink;
+    enc.RegisterEncodeCompleteCallback(&sink);
+    VideoCodec codec{};
+    codec.codecType=kVideoCodecH264;codec.width=1920;codec.height=1080;
+    codec.numberOfSimulcastStreams=3;codec.maxFramerate=60;
+    for(int i=0;i<3;++i){
+        auto& output=gpu::streamAt(2-i);
+        output.width=codec.simulcastStream[i].width=640*(i+1);
+        output.height=codec.simulcastStream[i].height=360*(i+1);
+        output.cap=std::array<int,3>{700000,2500000,11500000}[i];
+    }
+    if(!enc.GetEncoderInfo().supports_simulcast ||
+       enc.InitEncode(&codec,VideoEncoder::Settings(VideoEncoder::Capabilities(false),4,1200)))return false;
+    auto rates=[&](int main){
+        VideoBitrateAllocation r;
+        r.SetBitrate(0,0,500000);r.SetBitrate(1,0,2000000);r.SetBitrate(2,0,main);
+        enc.SetRates(VideoEncoder::RateControlParameters(r,60));
+    };
+    auto packet=[](int i,int seq,bool key){
+        auto& b=gpu::streamAt(i);
+        auto unit=make_ref_counted<gpu::Unit>(b.width,b.height,seq,key);
+        uint8_t bytes[]={0,0,0,1,uint8_t(key?0x65:0x41)};
+        unit->bytes=EncodedImageBuffer::Create(bytes,sizeof(bytes));
+        return unit;
+    };
+    auto push=[&](int n,int mid,bool key){
+        auto high=packet(0,n,key);
+        gpu::pairing.add(0,packet(1,mid,key));
+        gpu::pairing.add(1,packet(2,n,key));
+        gpu::pairing.attach(*high);
+        auto frame=VideoFrame::Builder().set_timestamp_us(1000000+n*16667)
+            .set_rtp_timestamp(90000+1500*n).set_video_frame_buffer(high).build();
+        return enc.Encode(frame,nullptr)==0;
+    };
+    rates(8000000);
+    if(!push(1,1,true)||!push(2,3,false)||sink.received[1]!=1||!gpu::middle.requestKey)return false;
+    rates(0);
+    if(!push(3,4,true)||sink.received[2]!=2||sink.received[0]!=3)return false;
+    rates(6000000);
+    if(!push(4,5,false)||sink.received[2]!=2||!push(5,6,true))return false;
+    enc.Release();
+    return !sink.invalid&&!stats.failed&&sink.received[0]==5&&sink.received[1]==4&&sink.received[2]==3
+        &&gpu::bridge.goal==6000000&&gpu::low.goal==500000&&gpu::middle.goal==2000000;
+}
+static bool test720Widths(AvLib& api,int mid,int low,int main){
+    Counters stats;
+    stats.texture=stats.textureMulti=true;
+    stats.height=720;
+    RtcEncoder enc(api,stats,6000000);
+    VideoCodec codec{};
+    codec.codecType=kVideoCodecH264;codec.width=1280;codec.height=720;
+    codec.numberOfSimulcastStreams=3;codec.maxFramerate=60;
+    for(int i=0;i<3;++i){
+        auto& output=gpu::streamAt(2-i);
+        output.width=std::array<int,3>{426,852,1280}[i];
+        codec.simulcastStream[i].width=std::array<int,3>{low,mid,main}[i];
+        output.height=codec.simulcastStream[i].height=240*(i+1);
+    }
+    const int rc=enc.InitEncode(&codec,VideoEncoder::Settings(VideoEncoder::Capabilities(false),4,1200));
+    enc.Release();
+    return rc==0&&!stats.failed;
+}
 int wmain(int argc,wchar_t** argv){
     if(argc!=3)return 2;
     SetPriorityClass(GetCurrentProcess(),BELOW_NORMAL_PRIORITY_CLASS);
@@ -60,6 +126,11 @@ int wmain(int argc,wchar_t** argv){
     AddDllDirectory(argv[1]);
     AvLib api(argv[1]);
     if(!testCompressed(api))return 7;
+    if(!testDirectLayers(api))return 8;
+    if(!test720Widths(api,853,427,1280)||!test720Widths(api,852,426,1280)||
+       test720Widths(api,854,427,1280)||test720Widths(api,853,425,1280)||
+       test720Widths(api,853,427,1281))return 9;
+    printf("PASS 720p WebRTC width rounding and three intentional mismatch rejections\n");
     printf("PASS bitrate cap, missing frame, keyframe request and RTP order\n");
     auto env=CreateEnvironment();
     Counters counts;
